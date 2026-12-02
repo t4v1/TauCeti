@@ -450,4 +450,113 @@ private theorem TransverseBelow.step (hfs : ContDiff ℝ 2 f) (hf : LipschitzWit
   · exact span_eq_top_of_value_eq hfs hf hha hka hg hG hc1 h12 h23 h3v hh hk hv hp hpf hqf hpv hy
       fun x hxu hx3 hxs ↦ hstep hpf hpv hqf hxu hx3 hxs
 
+/-! ### The step at one critical level, for almost every small parameter -/
+
+/-- Finitely many properties that each hold for almost every small parameter hold together for
+almost every small parameter. -/
+private theorem exists_pos_ae_forall_mem_finset {α : Type*} (ν : Measure (EuclideanSpace ℝ κ))
+    (t : Finset α) {A : α → EuclideanSpace ℝ κ → Prop}
+    (hA : ∀ a ∈ t, ∃ δ > 0, ∀ᵐ s ∂ν, ‖s‖ < δ → A a s) :
+    ∃ δ > 0, ∀ᵐ s ∂ν, ‖s‖ < δ → ∀ a ∈ t, A a s := by
+  classical
+  induction t using Finset.induction_on with
+  | empty => exact ⟨1, one_pos, .of_forall fun _ _ _ h ↦ absurd h (Finset.notMem_empty _)⟩
+  | insert a t ha ih =>
+    obtain ⟨δ₁, hδ₁, h₁⟩ := hA a (Finset.mem_insert_self _ _)
+    obtain ⟨δ₂, hδ₂, h₂⟩ := ih fun b hb ↦ hA b (Finset.mem_insert_of_mem hb)
+    refine ⟨min δ₁ δ₂, lt_min hδ₁ hδ₂, ?_⟩
+    filter_upwards [h₁, h₂] with s hs₁ hs₂ hs b hb
+    rcases Finset.mem_insert.1 hb with rfl | hb
+    · exact hs₁ (hs.trans_le (min_le_left _ _))
+    · exact hs₂ (hs.trans_le (min_le_right _ _)) b hb
+
+/-- **One pair with source on the level `v`, for almost every small parameter.** Let
+`g = perturb f h s₀` with `h` supported below the level `c`, and let `k` be a family supported in
+the slab `c₁ < f < c₂`, with `c < c₁ < c₂ < c₃`. Suppose that the flow of `f` carries the level `c₃`
+of the unstable set of `p` at time `T` strictly between the levels `c` and `c₁`, with the parameter
+derivative for the family `k` spanning `E` together with the flow direction. Then for almost every
+small `s₁` the unstable set of `p` and the stable set of `q` for `perturb g k s₁` are transverse at
+the time-`T` images of that level. -/
+private theorem exists_pos_ae_span_eq_top_of_value_eq (ν : Measure (EuclideanSpace ℝ κ))
+    [ν.IsAddHaarMeasure] {r : ℕ∞} (hr : ((finrank ℝ E + 2 : ℕ) : ℕ∞) ≤ r)
+    (hfs : ContDiff ℝ r f) (hf : LipschitzWith K (∇ f))
+    (hha : ∀ i, IsAdmissiblePerturbation f (h i)) (hhr : ∀ i, ContDiff ℝ r (h i))
+    (hka : ∀ j, IsAdmissiblePerturbation f (k j)) (hkr : ∀ j, ContDiff ℝ r (k j))
+    {s₀ : EuclideanSpace ℝ ι} {K₀ : ℝ≥0} (hg : LipschitzWith K₀ (∇ (perturb f h s₀)))
+    {c c₁ c₂ c₃ T : ℝ} (hc1 : c < c₁) (h12 : c₁ < c₂) (h23 : c₂ < c₃) (hT : 0 < T)
+    (hh : ∀ i, tsupport (h i) ⊆ f ⁻¹' Iio c) (hk : ∀ j, tsupport (k j) ⊆ f ⁻¹' Ioo c₁ c₂)
+    (hiff₀ : ∀ x, IsNondegenerateCriticalPoint (perturb f h s₀) x ↔
+      IsNondegenerateCriticalPoint f x)
+    {p q : E} (hp : IsNondegenerateCriticalPoint f p) (hq : IsNondegenerateCriticalPoint f q)
+    (hC : IsCompact (Flow.unstableSet (negativeGradientFlow f hf) p ∩ {z | f z = c₃}))
+    (hslab : ∀ x, x ∈ Flow.unstableSet (negativeGradientFlow f hf) p → f x = c₃ →
+      f (negativeGradientFlow f hf T x) ∈ Ioo c c₁ ∧
+      LinearMap.range (((ContinuousLinearMap.fst ℝ E (EuclideanSpace ℝ κ)).comp
+          ((fderiv ℝ (perturbedFlow f k hf (fun j ↦ (hka j).contDiff)
+              (fun j ↦ (hka j).hasCompactSupport) T) (x, 0)).comp
+            (ContinuousLinearMap.inr ℝ E (EuclideanSpace ℝ κ)))) :
+            EuclideanSpace ℝ κ →ₗ[ℝ] E) ⊔
+        (ℝ ∙ ∇ f (negativeGradientFlow f hf T x)) = ⊤) :
+    ∃ δ > 0, ∀ᵐ s₁ ∂ν, ‖s₁‖ < δ → ∀ ⦃K₁ : ℝ≥0⦄
+      (hG : LipschitzWith K₁ (∇ (perturb (perturb f h s₀) k s₁))) ⦃x : E⦄,
+      x ∈ Flow.unstableSet (negativeGradientFlow f hf) p → f x = c₃ →
+      negativeGradientFlow (perturb (perturb f h s₀) k s₁) hG T x ∈
+        Flow.stableSet (negativeGradientFlow (perturb (perturb f h s₀) k s₁) hG) q →
+      Submodule.span ℝ (tangentConeAt ℝ
+          (Flow.unstableSet (negativeGradientFlow (perturb (perturb f h s₀) k s₁) hG) p)
+          (negativeGradientFlow (perturb (perturb f h s₀) k s₁) hG T x)) ⊔
+        Submodule.span ℝ (tangentConeAt ℝ
+          (Flow.stableSet (negativeGradientFlow (perturb (perturb f h s₀) k s₁) hG) q)
+          (negativeGradientFlow (perturb (perturb f h s₀) k s₁) hG T x)) = ⊤ := by
+  set g := perturb f h s₀ with hgdef
+  set C := Flow.unstableSet (negativeGradientFlow f hf) p ∩ {z | f z = c₃} with hCdef
+  have hr2 : (2 : WithTop ℕ∞) ≤ r := by
+    have h2 : (2 : ℕ∞) ≤ r := le_trans (by exact_mod_cast Nat.le_add_left 2 _) hr
+    exact WithTop.coe_le_coe.2 h2
+  have hfs2 : ContDiff ℝ 2 f := hfs.of_le hr2
+  have hgs : ContDiff ℝ r g := contDiff_perturb hfs hhr s₀
+  have hgd : Differentiable ℝ g := (hgs.of_le hr2).differentiable (by norm_num)
+  have hgf : ∀ z, c ≤ f z → g z = f z := fun z hz ↦
+    perturb_apply_of_forall_notMem_tsupport s₀ fun i hmem ↦ not_lt.2 hz (hh i hmem)
+  -- The orbits from `C` stay above the supports of `h` up to the time `T`.
+  have havoid : ∀ x ∈ C, ∀ τ ∈ uIcc 0 T, ∀ i, negativeGradientFlow f hf τ x ∉ tsupport (h i) :=
+    fun x hx τ hτ i hmem ↦ by
+      rw [uIcc_of_le hT.le] at hτ
+      have h1 : f (negativeGradientFlow f hf τ x) < c := hh i hmem
+      have h2 := negativeGradientFlow_orbit_antitone f hf x hτ.2
+      exact absurd ((hslab x hx.1 hx.2).1.1.trans_le h2) (not_lt.2 h1.le)
+  have hend : ∀ x ∈ C, negativeGradientFlow g hg T x = negativeGradientFlow f hf T x :=
+    fun x hx ↦ negativeGradientFlow_perturb_apply_eq hf hg (havoid x hx)
+  have hgk : ∀ j, tsupport (k j) ⊆ g ⁻¹' Ioo c₁ c₂ := fun j z hz ↦ by
+    have hz' : f z ∈ Ioo c₁ c₂ := hk j hz
+    rw [mem_preimage, hgf z (hc1.le.trans hz'.1.le)]
+    exact hz'
+  have hrpq : ((morseIndex g p - morseIndex g q : ℕ) : WithTop ℕ∞) + 2 ≤ r := by
+    have h0 := morseIndex_le_finrank (f := g) (x := p)
+    generalize hn : morseIndex g p - morseIndex g q = n
+    have h1 : n + 2 ≤ finrank ℝ E + 2 := by omega
+    have h2 : ((n + 2 : ℕ) : ℕ∞) ≤ r := le_trans (by exact_mod_cast h1) hr
+    simpa using WithTop.coe_le_coe.2 h2
+  obtain ⟨δ, hδ, hae⟩ :=
+    exists_pos_ae_span_tangentConeAt_unstableSet_sup_span_tangentConeAt_stableSet_perturb_eq_top ν
+      hgs hg (fun j ↦ (hka j).hasCompactSupport) hkr ((hiff₀ p).2 hp) ((hiff₀ q).2 hq) hrpq
+      (fun j z hz ↦ (hgk j hz).1) (fun j z hz ↦ (hgk j hz).2) hC
+      (fun x hx ↦ ((unstableSet_perturb_inter_preimage_Ici hf hg hh p).superset
+        ⟨hx.1, show c ≤ f x by rw [hx.2]; exact (hc1.trans (h12.trans h23)).le⟩).1)
+      (fun x hx ↦ show c₂ < g x by
+        rw [hgf x (by rw [hx.2]; exact (hc1.trans (h12.trans h23)).le), hx.2]; exact h23)
+      (T := T) fun x hx ↦ by
+        rw [range_fst_fderiv_perturbedFlow_perturb_sup_span hfs2 hf (fun j ↦ (hka j).contDiff)
+          (fun j ↦ (hka j).hasCompactSupport) (fun i ↦ (hha i).contDiff) s₀ hg (havoid x hx)]
+        exact (hslab x hx.1 hx.2).2
+  obtain ⟨δ', hδ', hlt⟩ := exists_pos_forall_value_negativeGradientFlow_perturb_lt hgd hg
+    (fun j ↦ (hka j).contDiff) (fun j ↦ (hka j).hasCompactSupport) hC (T := T) (c := c₁)
+    fun x hx ↦ by
+      rw [hend x hx, hgf _ (hslab x hx.1 hx.2).1.1.le]
+      exact (hslab x hx.1 hx.2).1.2
+  refine ⟨min δ δ', lt_min hδ hδ', ?_⟩
+  filter_upwards [hae] with s hs hsδ K₁ hG x hxu hx3 hxs
+  exact hs (hsδ.trans_le (min_le_left _ _)) hG x ⟨hxu, hx3⟩
+    (hlt s (hsδ.trans_le (min_le_right _ _)) hG x ⟨hxu, hx3⟩) hxs
+
 end TauCeti

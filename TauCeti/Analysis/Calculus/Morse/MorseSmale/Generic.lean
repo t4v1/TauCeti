@@ -397,4 +397,57 @@ private theorem span_eq_top_of_value_eq (hfs : ContDiff ℝ 2 f) (hf : Lipschitz
     (Flow.isInvariant_unstableSet φ p) (Flow.isInvariant_stableSet φ q)
     (hdiff (-t₀) _) (hdiff t₀ _)).1 h2
 
+/-- **The induction step, given the parameter.** In the setting of `span_eq_top_of_value_eq`,
+suppose that every critical value of `f` below `c'` is below `c` or equal to `v`. If the pairs with
+source below `c` are transverse for `g`, and the pairs with source of value `v` are transverse for
+`G` at the time-`T` images of the level `c₃`, then the pairs with source below `c'` are transverse
+for `G`. -/
+private theorem TransverseBelow.step (hfs : ContDiff ℝ 2 f) (hf : LipschitzWith K (∇ f))
+    (hha : ∀ i, IsAdmissiblePerturbation f (h i)) (hka : ∀ j, IsAdmissiblePerturbation f (k j))
+    {s₀ : EuclideanSpace ℝ ι} {s₁ : EuclideanSpace ℝ κ} {K₀ K₁ : ℝ≥0}
+    {hg : LipschitzWith K₀ (∇ (perturb f h s₀))}
+    (hG : LipschitzWith K₁ (∇ (perturb (perturb f h s₀) k s₁)))
+    {c c₁ c₂ c₃ v c' T : ℝ} (hc1 : c < c₁) (h12 : c₁ < c₂) (h23 : c₂ < c₃) (h3v : c₃ < v)
+    (hh : ∀ i, tsupport (h i) ⊆ f ⁻¹' Iio c) (hk : ∀ j, tsupport (k j) ⊆ f ⁻¹' Ioo c₁ c₂)
+    (hv : ∀ a, fderiv ℝ f a = 0 → f a < v → f a < c)
+    (hc' : ∀ a, fderiv ℝ f a = 0 → f a < c' → f a < c ∨ f a = v)
+    (hiff₀ : ∀ x, IsNondegenerateCriticalPoint (perturb f h s₀) x ↔
+      IsNondegenerateCriticalPoint f x)
+    (hiff : ∀ x, IsNondegenerateCriticalPoint (perturb (perturb f h s₀) k s₁) x ↔
+      IsNondegenerateCriticalPoint f x)
+    (htr : TransverseBelow f (perturb f h s₀) hg c)
+    (hstep : ∀ ⦃p q x : E⦄, fderiv ℝ f p = 0 → f p = v → fderiv ℝ f q = 0 →
+      x ∈ Flow.unstableSet (negativeGradientFlow f hf) p → f x = c₃ →
+      negativeGradientFlow (perturb (perturb f h s₀) k s₁) hG T x ∈
+        Flow.stableSet (negativeGradientFlow (perturb (perturb f h s₀) k s₁) hG) q →
+      Submodule.span ℝ (tangentConeAt ℝ
+          (Flow.unstableSet (negativeGradientFlow (perturb (perturb f h s₀) k s₁) hG) p)
+          (negativeGradientFlow (perturb (perturb f h s₀) k s₁) hG T x)) ⊔
+        Submodule.span ℝ (tangentConeAt ℝ
+          (Flow.stableSet (negativeGradientFlow (perturb (perturb f h s₀) k s₁) hG) q)
+          (negativeGradientFlow (perturb (perturb f h s₀) k s₁) hG T x)) = ⊤) :
+    TransverseBelow f (perturb (perturb f h s₀) k s₁) hG c' := by
+  intro p q y hp hq hpc hy
+  have hpf := ((hiff p).1 hp).fderiv_eq_zero
+  have hqf := ((hiff q).1 hq).fderiv_eq_zero
+  rcases hc' p hpf hpc with hlt | hpv
+  · -- The source lies below the supports of `k`: nothing changes near its unstable set.
+    have hgd : Differentiable ℝ (perturb f h s₀) :=
+      (contDiff_perturb hfs (fun i ↦ (hha i).contDiff) s₀).differentiable (by norm_num)
+    have hgk : ∀ j, tsupport (k j) ⊆ perturb f h s₀ ⁻¹' Ioi c₁ := fun j z hz ↦ by
+      have hz' : f z ∈ Ioo c₁ c₂ := hk j hz
+      rw [mem_preimage, perturb_apply_of_forall_notMem_tsupport s₀ fun i hmem ↦
+        not_lt.2 (hc1.le.trans hz'.1.le) (hh i hmem)]
+      exact hz'.1
+    have hgp : perturb f h s₀ p < c₁ := by
+      rw [perturb_apply_of_forall_notMem_tsupport s₀ fun i hmem ↦
+        disjoint_left.1 (hha i).disjoint hmem hpf]
+      exact hlt.trans hc1
+    obtain ⟨hy', heq⟩ :=
+      span_tangentConeAt_unstableSet_sup_span_tangentConeAt_stableSet_perturb hgd hg hG hgk hgp hy
+    rw [heq]
+    exact htr ((hiff₀ p).2 ((hiff p).1 hp)) ((hiff₀ q).2 ((hiff q).1 hq)) hlt hy'
+  · exact span_eq_top_of_value_eq hfs hf hha hka hg hG hc1 h12 h23 h3v hh hk hv hp hpf hqf hpv hy
+      fun x hxu hx3 hxs ↦ hstep hpf hpv hqf hxu hx3 hxs
+
 end TauCeti

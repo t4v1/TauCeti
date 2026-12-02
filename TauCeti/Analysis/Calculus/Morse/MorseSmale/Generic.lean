@@ -18,7 +18,67 @@ import TauCeti.Dynamics.Flow.TangentCone
 /-!
 # Morse–Smale functions are dense among the admissible perturbations
 
-WORK IN PROGRESS: module documentation to be written with the final theorem.
+Let `f` be a `C^r` function on a finite-dimensional real inner product space `E`, with
+`r ≥ dim E + 2`, whose gradient is globally Lipschitz, whose critical points are nondegenerate and
+finite in number, and whose sublevel sets are compact. This file proves that there is a finite
+family `h` of admissible `C^r` perturbations of `f` (`TauCeti.IsAdmissiblePerturbation`) such that,
+for parameters `s` arbitrarily close to `0`, the function `f_s = f + ∑ sᵢ hᵢ` (`TauCeti.perturb`)
+has the same nondegenerate critical points as `f` and satisfies the Morse–Smale condition
+`TauCeti.IsMorseSmale` (`TauCeti.exists_isMorseSmale_perturb`). The family does not depend on how
+small the parameter is asked to be, so `f_s - f` tends to `0` with `s` in every vector space
+topology on a space of functions containing the `hᵢ`.
+
+The statement is density of the good parameters near `0`, not that almost every small parameter is
+good: the step at one critical level holds for almost every parameter of the family of that level,
+for each fixed value of the parameters of the lower levels, and no measurability of the set of good
+parameters is proved that would let these statements be combined.
+
+## The proof
+
+This is Smale's induction over the critical values, perturbing the function rather than a
+pseudo-gradient field. Let `v` be a critical value and `c < v` a level with no critical value in
+`[c, v)`.
+
+* **The slab** (`TauCeti.exists_slab_admissible_family`). Choose a level `c₃` in `(c, v)`. The part
+  `C` at this level of the unstable sets of the critical points of value `v` is compact
+  (`TauCeti.isCompact_iUnion_unstableSet_inter_level`). For a short time `T` the flow keeps `C`
+  above the level `c`, and it carries it below some level `c₁ < c₃`
+  (`TauCeti.exists_pos_exists_forall_value_negativeGradientFlow_mem_Ioo`). Universal
+  transversality (`TauCeti.exists_admissible_forall_mem_range_fderiv_perturbedFlow_sup_span_eq_top`)
+  gives a family `k` supported in a slab `c₁ < f < c₂`, `c₂ < c₃`, whose parameter derivative at
+  time `T` spans `E` with the flow direction at every point of `C`.
+* **Lower perturbations do not matter** (`TauCeti.range_fst_fderiv_perturbedFlow_perturb_sup_span`).
+  The orbits from `C` stay above the level `c` up to the time `T`. So replacing `f` by a
+  perturbation `g` supported below `c` changes neither the time-`T` flow from `C` nor its parameter
+  derivative, and the family `k`, chosen for `f`, has the same property for `g`. This is what
+  allows one family to be fixed before the parameters are chosen.
+* **The step for almost every parameter.** The single-pair theorem, applied to `g` and `k` for each
+  pair of critical points with source of value `v`, gives transversality at the time-`T` images of
+  `C` for almost every small parameter of `k`. Every trajectory from such a source to another
+  critical point crosses the level `c₃` inside `C`, and transversality propagates along
+  trajectories, so these pairs are transverse.
+* **Sources below the slab are not affected**
+  (`TauCeti.span_tangentConeAt_unstableSet_sup_span_tangentConeAt_stableSet_perturb`). A
+  perturbation supported above the value of `p` changes neither the unstable set of `p` nor the
+  stable sets near it, so the pairs with lower source, already transverse, stay transverse.
+
+The induction runs upward over the critical values, adding the slab family of each to the family
+(`TauCeti.perturb_perturb_sumElim`) and choosing its parameter small.
+
+## Main results
+
+* `TauCeti.exists_isMorseSmale_perturb`: Morse–Smale functions are dense among the admissible
+  perturbations of `f`.
+* `TauCeti.exists_slab_admissible_family`: the slab below a critical level and its family.
+* `TauCeti.range_fst_fderiv_perturbedFlow_perturb_sup_span`: a perturbation that an orbit segment
+  avoids does not change universal transversality along it.
+
+## References
+
+* M. Audin and M. Damian, *Morse Theory and Floer Homology*, Springer Universitext, 2014,
+  Theorem 2.2.5 and Lemma 2.2.8 (the Smale condition is generic; the induction over the critical
+  values).
+* S. Smale, *On gradient dynamical systems*, Annals of Mathematics 74 (1961), 199–206.
 -/
 
 public section
@@ -229,7 +289,7 @@ theorem exists_slab_admissible_family {r : ℕ∞} (hr : 2 ≤ r) (hfs : ContDif
   have hd : Differentiable ℝ f := hfs2.differentiable (by norm_num)
   obtain ⟨c₃, hc3, h3v⟩ := exists_between hcv
   set C := ⋃ p ∈ {p | fderiv ℝ f p = 0 ∧ f p = v},
-    Flow.unstableSet (negativeGradientFlow f hf) p ∩ {z | f z = c₃} with hCdef
+    Flow.unstableSet (negativeGradientFlow f hf) p ∩ {z | f z = c₃}
   have hC : IsCompact C := isCompact_iUnion_unstableSet_inter_level hfs2 hf hM hcompact hfin
     fun a ha hlt ↦ (hv a ha hlt).trans hc3
   have hCc : ∀ x ∈ C, f x = c₃ := fun x hx ↦ by
@@ -345,7 +405,7 @@ private theorem span_eq_top_of_value_eq (hfs : ContDiff ℝ 2 f) (hf : Lipschitz
         (Flow.stableSet (negativeGradientFlow (perturb (perturb f h s₀) k s₁) hG) q) y) = ⊤ := by
   set g := perturb f h s₀ with hgdef
   set G := perturb g k s₁ with hGdef
-  set φ := negativeGradientFlow G hG with hφ
+  set φ := negativeGradientFlow G hG
   have hd : Differentiable ℝ f := hfs.differentiable (by norm_num)
   have hGs : ContDiff ℝ 2 G :=
     contDiff_perturb (contDiff_perturb hfs (fun i ↦ (hha i).contDiff) s₀)
@@ -508,8 +568,8 @@ private theorem exists_pos_ae_span_eq_top_of_value_eq (ν : Measure (EuclideanSp
         Submodule.span ℝ (tangentConeAt ℝ
           (Flow.stableSet (negativeGradientFlow (perturb (perturb f h s₀) k s₁) hG) q)
           (negativeGradientFlow (perturb (perturb f h s₀) k s₁) hG T x)) = ⊤ := by
-  set g := perturb f h s₀ with hgdef
-  set C := Flow.unstableSet (negativeGradientFlow f hf) p ∩ {z | f z = c₃} with hCdef
+  set g := perturb f h s₀
+  set C := Flow.unstableSet (negativeGradientFlow f hf) p ∩ {z | f z = c₃}
   have hr2 : (2 : WithTop ℕ∞) ≤ r := by
     have h2 : (2 : ℕ∞) ≤ r := le_trans (by exact_mod_cast Nat.le_add_left 2 _) hr
     exact WithTop.coe_le_coe.2 h2
@@ -567,8 +627,9 @@ private theorem norm_sumPiLpEquivProdLpPiLp_symm_toLp_le (s₀ : EuclideanSpace 
     ‖(PiLp.sumPiLpEquivProdLpPiLp (𝕜 := ℝ) 2 fun _ : ι ⊕ κ ↦ ℝ).symm (WithLp.toLp 2 (s₀, s₁))‖ ≤
       ‖s₀‖ + ‖s₁‖ := by
   rw [LinearIsometryEquiv.norm_map, WithLp.prod_norm_eq_of_L2]
-  refine (Real.sqrt_le_sqrt ?_).trans_eq (Real.sqrt_sq (add_nonneg (norm_nonneg s₀) (norm_nonneg s₁)))
-  show ‖s₀‖ ^ 2 + ‖s₁‖ ^ 2 ≤ (‖s₀‖ + ‖s₁‖) ^ 2
+  refine (Real.sqrt_le_sqrt ?_).trans_eq
+    (Real.sqrt_sq (add_nonneg (norm_nonneg s₀) (norm_nonneg s₁)))
+  change ‖s₀‖ ^ 2 + ‖s₁‖ ^ 2 ≤ (‖s₀‖ + ‖s₁‖) ^ 2
   nlinarith [norm_nonneg s₀, norm_nonneg s₁]
 
 /-- There is one admissible `C^r` family, supported below the level `c`, with arbitrarily small
@@ -698,7 +759,7 @@ private theorem denseBelow {r : ℕ∞} (hr : ((finrank ℝ E + 2 : ℕ) : ℕ�
     (hcompact : ∀ c : ℝ, IsCompact {z | f z ≤ c}) (hfin : {x | fderiv ℝ f x = 0}.Finite)
     (c : ℝ) : DenseBelow f r c := by
   classical
-  set V : Finset ℝ := hfin.toFinset.image f with hV
+  set V : Finset ℝ := hfin.toFinset.image f
   have hmem : ∀ a, fderiv ℝ f a = 0 → f a ∈ V := fun a ha ↦
     Finset.mem_image_of_mem f (hfin.mem_toFinset.2 ha)
   suffices H : ∀ n : ℕ, ∀ c, (V.filter (· < c)).card ≤ n → DenseBelow f r c from H _ c le_rfl

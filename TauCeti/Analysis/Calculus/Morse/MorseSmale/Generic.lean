@@ -13,6 +13,7 @@ import TauCeti.Analysis.Calculus.Morse.MorseSmale.Fredholm
 import TauCeti.Analysis.Calculus.Morse.CompactSublevel
 import TauCeti.Analysis.Calculus.Morse.LevelSlice
 import TauCeti.Dynamics.Flow.LevelCrossing
+import TauCeti.Dynamics.Flow.TangentCone
 
 /-!
 # Morse–Smale functions are dense among the admissible perturbations
@@ -300,5 +301,100 @@ theorem span_tangentConeAt_unstableSet_sup_span_tangentConeAt_stableSet_perturb
     ((stableSet_perturb_inter_preimage_Iic hf hf' hc q).subset ⟨hy.2, hylt.le⟩).1
   refine ⟨⟨hyu, hys⟩, ?_⟩
   rw [hu, tangentConeAt_stableSet_perturb hf hf' hc q hylt hd.continuous.continuousAt]
+
+/-- All pairs of nondegenerate critical points of `F` whose source lies strictly below the level
+`c` of `f` are transverse. -/
+private def TransverseBelow (f F : E → ℝ) {K' : ℝ≥0} (hF : LipschitzWith K' (∇ F)) (c : ℝ) :
+    Prop :=
+  ∀ ⦃p q y : E⦄, IsNondegenerateCriticalPoint F p → IsNondegenerateCriticalPoint F q → f p < c →
+    y ∈ Flow.unstableSet (negativeGradientFlow F hF) p ∩
+      Flow.stableSet (negativeGradientFlow F hF) q →
+    Submodule.span ℝ (tangentConeAt ℝ (Flow.unstableSet (negativeGradientFlow F hF) p) y) ⊔
+      Submodule.span ℝ (tangentConeAt ℝ (Flow.stableSet (negativeGradientFlow F hF) q) y) = ⊤
+
+/-- **Transversality at a source on the level `v`.** Let `g = perturb f h s₀` with `h` supported
+below the level `c`, and `G = perturb g k s₁` with `k` supported in the slab `c₁ < f < c₂`, where
+`c < c₁` and `c₂ < c₃ < v`, and no critical value of `f` lies in `[c, v)`. Let `p` be a critical
+point of value `v`. If the unstable set of `p` and the stable set of `q` for `G` are transverse at
+the time-`T` image of every point at the level `c₃` of the unstable set of `p` for `f`, they are
+transverse at every point. -/
+private theorem span_eq_top_of_value_eq (hfs : ContDiff ℝ 2 f) (hf : LipschitzWith K (∇ f))
+    (hha : ∀ i, IsAdmissiblePerturbation f (h i)) (hka : ∀ j, IsAdmissiblePerturbation f (k j))
+    {s₀ : EuclideanSpace ℝ ι} {s₁ : EuclideanSpace ℝ κ} {K₀ K₁ : ℝ≥0}
+    (hg : LipschitzWith K₀ (∇ (perturb f h s₀)))
+    (hG : LipschitzWith K₁ (∇ (perturb (perturb f h s₀) k s₁)))
+    {c c₁ c₂ c₃ v T : ℝ} (hc1 : c < c₁) (h12 : c₁ < c₂) (h23 : c₂ < c₃) (h3v : c₃ < v)
+    (hh : ∀ i, tsupport (h i) ⊆ f ⁻¹' Iio c) (hk : ∀ j, tsupport (k j) ⊆ f ⁻¹' Ioo c₁ c₂)
+    (hv : ∀ a, fderiv ℝ f a = 0 → f a < v → f a < c) {p q y : E}
+    (hp : IsNondegenerateCriticalPoint (perturb (perturb f h s₀) k s₁) p)
+    (hpf : fderiv ℝ f p = 0) (hqf : fderiv ℝ f q = 0) (hpv : f p = v)
+    (hy : y ∈ Flow.unstableSet (negativeGradientFlow (perturb (perturb f h s₀) k s₁) hG) p ∩
+      Flow.stableSet (negativeGradientFlow (perturb (perturb f h s₀) k s₁) hG) q)
+    (hstep : ∀ ⦃x : E⦄, x ∈ Flow.unstableSet (negativeGradientFlow f hf) p → f x = c₃ →
+      negativeGradientFlow (perturb (perturb f h s₀) k s₁) hG T x ∈
+        Flow.stableSet (negativeGradientFlow (perturb (perturb f h s₀) k s₁) hG) q →
+      Submodule.span ℝ (tangentConeAt ℝ
+          (Flow.unstableSet (negativeGradientFlow (perturb (perturb f h s₀) k s₁) hG) p)
+          (negativeGradientFlow (perturb (perturb f h s₀) k s₁) hG T x)) ⊔
+        Submodule.span ℝ (tangentConeAt ℝ
+          (Flow.stableSet (negativeGradientFlow (perturb (perturb f h s₀) k s₁) hG) q)
+          (negativeGradientFlow (perturb (perturb f h s₀) k s₁) hG T x)) = ⊤) :
+    Submodule.span ℝ (tangentConeAt ℝ
+        (Flow.unstableSet (negativeGradientFlow (perturb (perturb f h s₀) k s₁) hG) p) y) ⊔
+      Submodule.span ℝ (tangentConeAt ℝ
+        (Flow.stableSet (negativeGradientFlow (perturb (perturb f h s₀) k s₁) hG) q) y) = ⊤ := by
+  set g := perturb f h s₀ with hgdef
+  set G := perturb g k s₁ with hGdef
+  set φ := negativeGradientFlow G hG with hφ
+  have hd : Differentiable ℝ f := hfs.differentiable (by norm_num)
+  have hGs : ContDiff ℝ 2 G :=
+    contDiff_perturb (contDiff_perturb hfs (fun i ↦ (hha i).contDiff) s₀)
+      (fun j ↦ (hka j).contDiff) s₁
+  have hGd : Differentiable ℝ G := hGs.differentiable (by norm_num)
+  -- `g` agrees with `f` above the level `c`, and `G` with `f` at the critical points of `f`.
+  have hgf : ∀ z, c ≤ f z → g z = f z := fun z hz ↦
+    perturb_apply_of_forall_notMem_tsupport s₀ fun i hmem ↦ not_lt.2 hz (hh i hmem)
+  have hcrit : ∀ a, fderiv ℝ f a = 0 → G a = f a := fun a ha ↦ by
+    rw [hGdef, perturb_apply_of_forall_notMem_tsupport s₁ fun j hmem ↦
+        disjoint_left.1 (hka j).disjoint hmem ha,
+      hgdef, perturb_apply_of_forall_notMem_tsupport s₀ fun i hmem ↦
+        disjoint_left.1 (hha i).disjoint hmem ha]
+  have hgk : ∀ j, tsupport (k j) ⊆ g ⁻¹' Iio c₂ := fun j z hz ↦ by
+    have hz' : f z ∈ Ioo c₁ c₂ := hk j hz
+    rw [mem_preimage, hgf z (hc1.le.trans hz'.1.le)]
+    exact hz'.2
+  have hNG := isNegativeGradient_negativeGradientFlow G hG
+  obtain rfl | hpq := eq_or_ne p q
+  · obtain rfl := hNG.eq_of_mem_unstableSet_inter_stableSet (fun _ ↦ hGd _)
+      hGd.continuous.continuousAt hy
+    exact hp.span_tangentConeAt_unstableSet_sup_span_tangentConeAt_stableSet_self hGs hG
+  -- The trajectory through `y` descends from the level `v` to a level below `c`.
+  have hlt : f q < c := hv q hqf (by
+    have h1 := hNG.value_lt_of_mem_unstableSet_inter_stableSet (fun _ ↦ hGd _)
+      hGd.continuous.continuousAt hGd.continuous.continuousAt hpq hy
+    rwa [hcrit q hqf, hcrit p hpf, hpv] at h1)
+  obtain ⟨t₀, ht₀⟩ := Flow.exists_apply_flow_eq_of_mem_unstableSet_inter_stableSet (f := f)
+    (hd.continuous.comp (φ.continuous continuous_id continuous_const))
+    hd.continuous.continuousAt hd.continuous.continuousAt hy
+    ⟨(hlt.trans hc1).trans (h12.trans h23), hpv ▸ h3v⟩
+  -- At the level `c₃` it passes through the unstable set of `p` for `f`.
+  have hxu : φ t₀ y ∈ Flow.unstableSet φ p := Flow.isInvariant_unstableSet φ p t₀ hy.1
+  have hxs : φ t₀ y ∈ Flow.stableSet φ q := Flow.isInvariant_stableSet φ q t₀ hy.2
+  have hxg : g (φ t₀ y) = c₃ := by
+    rw [hgf _ (by rw [ht₀]; exact (hc1.trans (h12.trans h23)).le), ht₀]
+  have hxug : φ t₀ y ∈ Flow.unstableSet (negativeGradientFlow g hg) p :=
+    ((unstableSet_perturb_inter_preimage_Ici hg hG hgk p).subset
+      ⟨hxu, show c₂ ≤ g (φ t₀ y) by rw [hxg]; exact h23.le⟩).1
+  have hxuf : φ t₀ y ∈ Flow.unstableSet (negativeGradientFlow f hf) p :=
+    ((unstableSet_perturb_inter_preimage_Ici hf hg hh p).subset
+      ⟨hxug, show c ≤ f (φ t₀ y) by rw [ht₀]; exact (hc1.trans (h12.trans h23)).le⟩).1
+  have h1 := hstep hxuf ht₀ (Flow.isInvariant_stableSet φ q T hxs)
+  have hdiff := differentiable_negativeGradientFlow_apply G hG hGs
+  have h2 := (_root_.Flow.span_tangentConeAt_sup_span_tangentConeAt_apply_eq_top_iff
+    (Flow.isInvariant_unstableSet φ p) (Flow.isInvariant_stableSet φ q)
+    (hdiff (-T) _) (hdiff T _)).1 h1
+  exact (_root_.Flow.span_tangentConeAt_sup_span_tangentConeAt_apply_eq_top_iff
+    (Flow.isInvariant_unstableSet φ p) (Flow.isInvariant_stableSet φ q)
+    (hdiff (-t₀) _) (hdiff t₀ _)).1 h2
 
 end TauCeti

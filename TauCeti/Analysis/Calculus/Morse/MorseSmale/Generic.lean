@@ -200,4 +200,105 @@ theorem isCompact_iUnion_unstableSet_inter_level (hfs : ContDiff ℝ 2 f)
   exact isCompact_unstableSet_inter_level_of_isCompact_sublevel hfs hf hM (hcompact _)
     fun a ha hlt ↦ hv a ha.fderiv_eq_zero (hpv ▸ hlt)
 
+/-- **Slab data below a critical level.** Let `f` be a `C^r` function, `r ≥ 2`, with globally
+Lipschitz gradient, nondegenerate critical points, finitely many of them, and compact sublevel sets.
+Let `v` be a level and `c < v` such that no critical value lies in `[c, v)`. Then there are levels
+`c < c₁ < c₂ < c₃ < v`, a time `T > 0` and a finite family `k` of admissible `C^r` perturbations
+supported in the slab `c₁ < f < c₂` such that, for every point `x` at the level `c₃` of the unstable
+set of a critical point of value `v`: the flow carries `x` at time `T` strictly between the levels
+`c` and `c₁`, and the derivative at `0` of the parameter `s ↦ φ^{f + ∑ sᵢ kᵢ}_T x` spans `E`
+together with the flow direction. -/
+theorem exists_slab_admissible_family {r : ℕ∞} (hr : 2 ≤ r) (hfs : ContDiff ℝ r f)
+    (hf : LipschitzWith K (∇ f)) (hM : HasNondegenerateCriticalPointsOn f univ)
+    (hcompact : ∀ c : ℝ, IsCompact {z | f z ≤ c}) (hfin : {x | fderiv ℝ f x = 0}.Finite)
+    {c v : ℝ} (hcv : c < v) (hv : ∀ a, fderiv ℝ f a = 0 → f a < v → f a < c) :
+    ∃ (c₁ c₂ c₃ T : ℝ) (n : ℕ) (k : Fin n → E → ℝ) (hk : ∀ i, IsAdmissiblePerturbation f (k i)),
+      c < c₁ ∧ c₁ < c₂ ∧ c₂ < c₃ ∧ c₃ < v ∧ 0 < T ∧ (∀ i, ContDiff ℝ r (k i)) ∧
+      (∀ i, tsupport (k i) ⊆ f ⁻¹' Ioo c₁ c₂) ∧
+      ∀ p x, fderiv ℝ f p = 0 → f p = v →
+        x ∈ Flow.unstableSet (negativeGradientFlow f hf) p → f x = c₃ →
+        f (negativeGradientFlow f hf T x) ∈ Ioo c c₁ ∧
+        LinearMap.range (((ContinuousLinearMap.fst ℝ E (EuclideanSpace ℝ (Fin n))).comp
+            ((fderiv ℝ (perturbedFlow f k hf (fun i ↦ (hk i).contDiff)
+                (fun i ↦ (hk i).hasCompactSupport) T) (x, 0)).comp
+              (ContinuousLinearMap.inr ℝ E (EuclideanSpace ℝ (Fin n))))) :
+              EuclideanSpace ℝ (Fin n) →ₗ[ℝ] E) ⊔
+          (ℝ ∙ ∇ f (negativeGradientFlow f hf T x)) = ⊤ := by
+  have hfs2 : ContDiff ℝ 2 f := hfs.of_le (WithTop.coe_le_coe.2 hr)
+  have hd : Differentiable ℝ f := hfs2.differentiable (by norm_num)
+  obtain ⟨c₃, hc3, h3v⟩ := exists_between hcv
+  set C := ⋃ p ∈ {p | fderiv ℝ f p = 0 ∧ f p = v},
+    Flow.unstableSet (negativeGradientFlow f hf) p ∩ {z | f z = c₃} with hCdef
+  have hC : IsCompact C := isCompact_iUnion_unstableSet_inter_level hfs2 hf hM hcompact hfin
+    fun a ha hlt ↦ (hv a ha hlt).trans hc3
+  have hCc : ∀ x ∈ C, f x = c₃ := fun x hx ↦ by
+    obtain ⟨p, -, hx⟩ := mem_iUnion₂.1 hx
+    exact hx.2
+  have hcrit : ∀ x ∈ C, ∇ f x ≠ 0 := fun x hx h0 ↦ by
+    have h1 := hv x (gradient_eq_zero_iff.1 h0) (by rw [hCc x hx]; exact h3v)
+    rw [hCc x hx] at h1
+    exact lt_asymm h1 hc3
+  obtain ⟨T, hT, c₁, hc₁, hc₁₃, hTC⟩ :=
+    exists_pos_exists_forall_value_negativeGradientFlow_mem_Ioo hd hf hC hc3 hCc hcrit
+  obtain ⟨c₂, h12, h23⟩ := exists_between hc₁₃
+  -- The orbit of each point of `C` crosses the slab before the time `T`.
+  have hCW : ∀ x ∈ C, ∃ σ ∈ Ioo 0 T, negativeGradientFlow f hf σ x ∈ f ⁻¹' Ioo c₁ c₂ :=
+    fun x hx ↦ by
+      have hcont : ContinuousOn (fun t ↦ f (negativeGradientFlow f hf t x)) (Icc 0 T) :=
+        (hd.continuous.comp ((negativeGradientFlow f hf).continuous continuous_id
+          continuous_const)).continuousOn
+      obtain ⟨c', hc'1, hc'2⟩ := exists_between h12
+      have hmem : c' ∈ Ioo (f (negativeGradientFlow f hf T x))
+          (f (negativeGradientFlow f hf 0 x)) := by
+        rw [Flow.map_zero_apply, hCc x hx]
+        exact ⟨(hTC x hx).2.trans hc'1, hc'2.trans h23⟩
+      obtain ⟨σ, hσ, hσe⟩ := intermediate_value_Ioo' hT.le hcont hmem
+      have hσe' : f (negativeGradientFlow f hf σ x) = c' := hσe
+      exact ⟨σ, hσ, show f _ ∈ Ioo c₁ c₂ from hσe' ▸ ⟨hc'1, hc'2⟩⟩
+  obtain ⟨n, k, hk, hkr, hksupp, hspan⟩ :=
+    exists_admissible_forall_mem_range_fderiv_perturbedFlow_sup_span_eq_top hr hfs hf hC hcrit
+      (hd.continuous.isOpen_preimage _ isOpen_Ioo) hCW
+  refine ⟨c₁, c₂, c₃, T, n, k, hk, hc₁, h12, h23, h3v, hT, hkr, hksupp,
+    fun p x hp hpv hxu hx3 ↦ ?_⟩
+  have hxC : x ∈ C := mem_iUnion₂.2 ⟨p, ⟨hp, hpv⟩, hxu, hx3⟩
+  exact ⟨hTC x hxC, hspan x hxC⟩
+
+/-! ### Transversality of the pairs below a level -/
+
+omit [InnerProductSpace ℝ E] [FiniteDimensional ℝ E] in
+/-- A perturbation agrees with `f` at each point outside the supports of the family. -/
+theorem perturb_apply_of_forall_notMem_tsupport {x : E} (s : EuclideanSpace ℝ ι)
+    (hx : ∀ i, x ∉ tsupport (h i)) : perturb f h s x = f x :=
+  (perturb_eventuallyEq_of_forall_notMem_tsupport s hx).eq_of_nhds
+
+/-- **A perturbation above a source keeps its connecting trajectories and their transversality.**
+If the supports of the family lie above the level `c₁` of `f` and `f p < c₁`, then a point of the
+unstable set of `p` and of the stable set of `q` for `perturb f h s` belongs to those of `f`, and
+the tangent cones of the two pairs of sets at that point span the same subspace. -/
+theorem span_tangentConeAt_unstableSet_sup_span_tangentConeAt_stableSet_perturb
+    (hd : Differentiable ℝ f) (hf : LipschitzWith K (∇ f)) {s : EuclideanSpace ℝ ι} {K' : ℝ≥0}
+    (hf' : LipschitzWith K' (∇ (perturb f h s))) {c₁ : ℝ}
+    (hc : ∀ i, tsupport (h i) ⊆ f ⁻¹' Ioi c₁) {p q y : E} (hp : f p < c₁)
+    (hy : y ∈ Flow.unstableSet (negativeGradientFlow (perturb f h s) hf') p ∩
+      Flow.stableSet (negativeGradientFlow (perturb f h s) hf') q) :
+    y ∈ Flow.unstableSet (negativeGradientFlow f hf) p ∩
+        Flow.stableSet (negativeGradientFlow f hf) q ∧
+      Submodule.span ℝ (tangentConeAt ℝ
+          (Flow.unstableSet (negativeGradientFlow (perturb f h s) hf') p) y) ⊔
+        Submodule.span ℝ (tangentConeAt ℝ
+          (Flow.stableSet (negativeGradientFlow (perturb f h s) hf') q) y) =
+      Submodule.span ℝ (tangentConeAt ℝ (Flow.unstableSet (negativeGradientFlow f hf) p) y) ⊔
+        Submodule.span ℝ (tangentConeAt ℝ (Flow.stableSet (negativeGradientFlow f hf) q) y) := by
+  have hu : Flow.unstableSet (negativeGradientFlow (perturb f h s) hf') p =
+      Flow.unstableSet (negativeGradientFlow f hf) p :=
+    unstableSet_perturb_eq hf hf' hc hd.continuous.continuousAt hp.le
+  have hyu : y ∈ Flow.unstableSet (negativeGradientFlow f hf) p := hu ▸ hy.1
+  have hylt : f y < c₁ :=
+    ((isNegativeGradient_negativeGradientFlow f hf).value_ge_of_mem_unstableSet hyu
+      (fun _ ↦ hd _) hd.continuous.continuousAt).trans_lt hp
+  have hys : y ∈ Flow.stableSet (negativeGradientFlow f hf) q :=
+    ((stableSet_perturb_inter_preimage_Iic hf hf' hc q).subset ⟨hy.2, hylt.le⟩).1
+  refine ⟨⟨hyu, hys⟩, ?_⟩
+  rw [hu, tangentConeAt_stableSet_perturb hf hf' hc q hylt hd.continuous.continuousAt]
+
 end TauCeti

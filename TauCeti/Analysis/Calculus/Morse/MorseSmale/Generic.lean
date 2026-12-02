@@ -559,4 +559,124 @@ private theorem exists_pos_ae_span_eq_top_of_value_eq (ν : Measure (EuclideanSp
   exact hs (hsδ.trans_le (min_le_left _ _)) hG x ⟨hxu, hx3⟩
     (hlt s (hsδ.trans_le (min_le_right _ _)) hG x ⟨hxu, hx3⟩) hxs
 
+/-! ### The induction over the critical values -/
+
+/-- The concatenation of two parameters has norm at most the sum of their norms. -/
+private theorem norm_sumPiLpEquivProdLpPiLp_symm_toLp_le (s₀ : EuclideanSpace ℝ ι)
+    (s₁ : EuclideanSpace ℝ κ) :
+    ‖(PiLp.sumPiLpEquivProdLpPiLp (𝕜 := ℝ) 2 fun _ : ι ⊕ κ ↦ ℝ).symm (WithLp.toLp 2 (s₀, s₁))‖ ≤
+      ‖s₀‖ + ‖s₁‖ := by
+  rw [LinearIsometryEquiv.norm_map, WithLp.prod_norm_eq_of_L2]
+  refine (Real.sqrt_le_sqrt ?_).trans_eq (Real.sqrt_sq (add_nonneg (norm_nonneg s₀) (norm_nonneg s₁)))
+  show ‖s₀‖ ^ 2 + ‖s₁‖ ^ 2 ≤ (‖s₀‖ + ‖s₁‖) ^ 2
+  nlinarith [norm_nonneg s₀, norm_nonneg s₁]
+
+/-- There is one admissible `C^r` family, supported below the level `c`, with arbitrarily small
+parameters for which all pairs with source below the level `c` are transverse. -/
+private def DenseBelow (f : E → ℝ) (r : ℕ∞) (c : ℝ) : Prop :=
+  ∃ (ι : Type) (_ : Fintype ι) (h : ι → E → ℝ), (∀ i, IsAdmissiblePerturbation f (h i)) ∧
+    (∀ i, ContDiff ℝ r (h i)) ∧ (∀ i, tsupport (h i) ⊆ f ⁻¹' Iio c) ∧
+    ∀ ε > 0, ∃ s : EuclideanSpace ℝ ι, ‖s‖ < ε ∧ ∀ ⦃K' : ℝ≥0⦄
+      (hf' : LipschitzWith K' (∇ (perturb f h s))), TransverseBelow f (perturb f h s) hf' c
+
+/-- Below all critical values there is nothing to prove. -/
+private theorem DenseBelow.of_forall_le {r : ℕ∞} {c : ℝ}
+    (hc : ∀ a, fderiv ℝ f a = 0 → c ≤ f a) : DenseBelow f r c := by
+  refine ⟨Empty, inferInstance, fun i ↦ i.elim, fun i ↦ i.elim, fun i ↦ i.elim, fun i ↦ i.elim,
+    fun ε hε ↦ ⟨0, by simpa using hε, fun K' hf' p q y hp _ hpc _ ↦ ?_⟩⟩
+  rw [perturb_zero] at hp
+  exact absurd hpc (not_lt.2 (hc p hp.fderiv_eq_zero))
+
+/-- **The induction step.** If no critical value lies in `[c, v)` and every critical value below
+`c'` is below `c` or equal to `v`, the statement below the level `c` gives the statement below the
+level `c'`: add to the family the slab family below `v`. -/
+private theorem DenseBelow.step {r : ℕ∞} (hr : ((finrank ℝ E + 2 : ℕ) : ℕ∞) ≤ r)
+    (hfs : ContDiff ℝ r f) (hf : LipschitzWith K (∇ f))
+    (hM : HasNondegenerateCriticalPointsOn f univ)
+    (hcompact : ∀ c : ℝ, IsCompact {z | f z ≤ c}) (hfin : {x | fderiv ℝ f x = 0}.Finite)
+    {c v c' : ℝ} (hcv : c < v) (hvc' : v ≤ c')
+    (hv : ∀ a, fderiv ℝ f a = 0 → f a < v → f a < c)
+    (hc' : ∀ a, fderiv ℝ f a = 0 → f a < c' → f a < c ∨ f a = v) (H : DenseBelow f r c) :
+    DenseBelow f r c' := by
+  obtain ⟨ι, _, h, hha, hhr, hh, hdense⟩ := H
+  have hr2 : (2 : ℕ∞) ≤ r := le_trans (by exact_mod_cast Nat.le_add_left 2 _) hr
+  have hfs2 : ContDiff ℝ 2 f := hfs.of_le (WithTop.coe_le_coe.2 hr2)
+  have hd : Differentiable ℝ f := hfs2.differentiable (by norm_num)
+  obtain ⟨c₁, c₂, c₃, T, n, k, hka, hc1, h12, h23, h3v, hT, hkr, hk, hslab⟩ :=
+    exists_slab_admissible_family hr2 hfs hf hM hcompact hfin hcv hv
+  have hadm : ∀ i : ι ⊕ Fin n, IsAdmissiblePerturbation f (Sum.elim h k i) := by
+    rintro (i | j)
+    exacts [hha i, hka j]
+  refine ⟨ι ⊕ Fin n, inferInstance, Sum.elim h k, hadm, ?_, ?_, fun ε hε ↦ ?_⟩
+  · rintro (i | j)
+    exacts [hhr i, hkr j]
+  · rintro (i | j) z hz
+    · exact (show f z < c from hh i hz).trans (hcv.trans_le hvc')
+    · exact (show f z ∈ Ioo c₁ c₂ from hk j hz).2.trans ((h23.trans h3v).trans_le hvc')
+  -- Small parameters keep the nondegenerate critical points.
+  obtain ⟨δ₀, hδ₀, hiff₀⟩ := exists_pos_forall_isNondegenerateCriticalPoint_perturb_iff
+    (hfs2.of_le one_le_two) (fun i ↦ (hha i).contDiff.of_le one_le_two)
+    (fun i ↦ (hha i).hasCompactSupport) fun i ↦ (hha i).disjoint
+  obtain ⟨δ₂, hδ₂, hiff₂⟩ := exists_pos_forall_isNondegenerateCriticalPoint_perturb_iff
+    (hfs2.of_le one_le_two) (fun i ↦ (hadm i).contDiff.of_le one_le_two)
+    (fun i ↦ (hadm i).hasCompactSupport) fun i ↦ (hadm i).disjoint
+  obtain ⟨s₀, hs₀, htr⟩ := hdense (min (min (ε / 2) δ₀) (δ₂ / 2))
+    (lt_min (lt_min (half_pos hε) hδ₀) (half_pos hδ₂))
+  have hiff₀' := hiff₀ s₀ (hs₀.trans_le ((min_le_left _ _).trans (min_le_right _ _)))
+  obtain ⟨K₀, hg⟩ := exists_lipschitzWith_gradient_perturb hd hf (fun i ↦ (hha i).contDiff)
+    (fun i ↦ (hha i).hasCompactSupport) s₀
+  -- For almost every small parameter of the slab family, all pairs of the level `v` are transverse.
+  obtain ⟨δ₁, hδ₁, hae⟩ := exists_pos_ae_forall_mem_finset
+    (volume : Measure (EuclideanSpace ℝ (Fin n))) (hfin.toFinset ×ˢ hfin.toFinset)
+    (A := fun a s₁ ↦ f a.1 = v → ∀ ⦃K₁ : ℝ≥0⦄
+      (hG : LipschitzWith K₁ (∇ (perturb (perturb f h s₀) k s₁))) ⦃x : E⦄,
+      x ∈ Flow.unstableSet (negativeGradientFlow f hf) a.1 → f x = c₃ →
+      negativeGradientFlow (perturb (perturb f h s₀) k s₁) hG T x ∈
+        Flow.stableSet (negativeGradientFlow (perturb (perturb f h s₀) k s₁) hG) a.2 →
+      Submodule.span ℝ (tangentConeAt ℝ
+          (Flow.unstableSet (negativeGradientFlow (perturb (perturb f h s₀) k s₁) hG) a.1)
+          (negativeGradientFlow (perturb (perturb f h s₀) k s₁) hG T x)) ⊔
+        Submodule.span ℝ (tangentConeAt ℝ
+          (Flow.stableSet (negativeGradientFlow (perturb (perturb f h s₀) k s₁) hG) a.2)
+          (negativeGradientFlow (perturb (perturb f h s₀) k s₁) hG T x)) = ⊤) fun a ha ↦ by
+      by_cases hpv : f a.1 = v
+      · have hp : fderiv ℝ f a.1 = 0 := hfin.mem_toFinset.1 (Finset.mem_product.1 ha).1
+        have hq : fderiv ℝ f a.2 = 0 := hfin.mem_toFinset.1 (Finset.mem_product.1 ha).2
+        obtain ⟨δ, hδ, h1⟩ := exists_pos_ae_span_eq_top_of_value_eq volume hr hfs hf hha hhr hka
+          hkr hg hc1 h12 h23 hT hh hk hiff₀'
+          (hasNondegenerateCriticalPointsOn_iff.1 hM (mem_univ _) hp)
+          (hasNondegenerateCriticalPointsOn_iff.1 hM (mem_univ _) hq)
+          (isCompact_unstableSet_inter_level_of_isCompact_sublevel hfs2 hf hM (hcompact _)
+            fun b hb hlt ↦ (hv b hb.fderiv_eq_zero (hpv ▸ hlt)).trans (hc1.trans (h12.trans h23)))
+          fun x hxu hx3 ↦ hslab a.1 x hp hpv hxu hx3
+        exact ⟨δ, hδ, h1.mono fun s hs hsδ _ ↦ hs hsδ⟩
+      · exact ⟨1, one_pos, .of_forall fun s _ h ↦ absurd h hpv⟩
+  -- Choose such a parameter, small.
+  have hρ : 0 < min δ₁ (min (ε / 2) (δ₂ / 2)) := lt_min hδ₁ (lt_min (half_pos hε) (half_pos hδ₂))
+  have hfreq : ∃ᵐ s₁ ∂(volume : Measure (EuclideanSpace ℝ (Fin n))),
+      s₁ ∈ Metric.ball (0 : EuclideanSpace ℝ (Fin n)) (min δ₁ (min (ε / 2) (δ₂ / 2))) :=
+    frequently_ae_mem_iff.2 (Metric.isOpen_ball.measure_pos volume (Metric.nonempty_ball.2 hρ)).ne'
+  obtain ⟨s₁, hs₁b, hs₁⟩ := (hfreq.and_eventually hae).exists
+  have hs₁n : ‖s₁‖ < min δ₁ (min (ε / 2) (δ₂ / 2)) := mem_ball_zero_iff.1 hs₁b
+  have hs' := norm_sumPiLpEquivProdLpPiLp_symm_toLp_le s₀ s₁
+  have hs₀ε : ‖s₀‖ < ε / 2 := hs₀.trans_le ((min_le_left _ _).trans (min_le_left _ _))
+  have hs₀δ : ‖s₀‖ < δ₂ / 2 := hs₀.trans_le (min_le_right _ _)
+  have hs₁ε : ‖s₁‖ < ε / 2 := hs₁n.trans_le ((min_le_right _ _).trans (min_le_left _ _))
+  have hs₁δ : ‖s₁‖ < δ₂ / 2 := hs₁n.trans_le ((min_le_right _ _).trans (min_le_right _ _))
+  refine ⟨_, hs'.trans_lt (by linarith), ?_⟩
+  -- The perturbation by the concatenated family is the perturbation in two steps.
+  have key : ∀ (F : E → ℝ) {K' : ℝ≥0} (hF : LipschitzWith K' (∇ F)),
+      F = perturb (perturb f h s₀) k s₁ →
+      (∀ x, IsNondegenerateCriticalPoint F x ↔ IsNondegenerateCriticalPoint f x) →
+      TransverseBelow f F hF c' := by
+    rintro F K' hF rfl hiff
+    exact TransverseBelow.step hfs2 hf hha hka hF hc1 h12 h23 h3v hh hk hv hc' hiff₀' hiff
+      (htr hg) fun p q x hp hpv hq hxu hx3 hxs ↦
+        hs₁ (hs₁n.trans_le (min_le_left _ _)) (p, q)
+          (Finset.mem_product.2 ⟨hfin.mem_toFinset.2 hp, hfin.mem_toFinset.2 hq⟩) hpv hF hxu hx3
+          hxs
+  intro K' hf'
+  exact key _ hf' (perturb_perturb_sumElim f h k s₀ s₁).symm
+    (hiff₂ _ (hs'.trans_lt (by linarith)))
+
 end TauCeti

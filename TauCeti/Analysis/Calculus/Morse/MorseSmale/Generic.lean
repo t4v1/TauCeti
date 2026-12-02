@@ -23,7 +23,7 @@ Let `f` be a `C^r` function on a finite-dimensional real inner product space `E`
 finite in number, and whose sublevel sets are compact. This file proves that there is a finite
 family `h` of admissible `C^r` perturbations of `f` (`TauCeti.IsAdmissiblePerturbation`) such that,
 for parameters `s` arbitrarily close to `0`, the function `f_s = f + ∑ sᵢ hᵢ` (`TauCeti.perturb`)
-has the same nondegenerate critical points as `f` and satisfies the Morse–Smale condition
+has the same critical points as `f`, all nondegenerate, and satisfies the Morse–Smale condition
 `TauCeti.IsMorseSmale` (`TauCeti.exists_isMorseSmale_perturb`). The family does not depend on how
 small the parameter is asked to be, so `f_s - f` tends to `0` with `s` in every vector space
 topology on a space of functions containing the `hᵢ`.
@@ -800,13 +800,14 @@ function on a finite-dimensional real inner product space `E`, with `r ≥ dim E
 is globally Lipschitz, whose critical points are nondegenerate and finite in number, and whose
 sublevel sets are compact. Then there is a finite family `h` of admissible `C^r` perturbations of
 `f` such that, for parameters `s` arbitrarily close to `0`, the function `f + ∑ sᵢ hᵢ` has the same
-nondegenerate critical points as `f` and satisfies the Morse–Smale condition. -/
+critical points as `f`, all of them nondegenerate, and satisfies the Morse–Smale condition. -/
 theorem exists_isMorseSmale_perturb {r : ℕ∞} (hr : ((finrank ℝ E + 2 : ℕ) : ℕ∞) ≤ r)
     (hfs : ContDiff ℝ r f) (hf : LipschitzWith K (∇ f))
     (hM : HasNondegenerateCriticalPointsOn f univ)
     (hcompact : ∀ c : ℝ, IsCompact {z | f z ≤ c}) (hfin : {x | fderiv ℝ f x = 0}.Finite) :
     ∃ (ι : Type) (_ : Fintype ι) (h : ι → E → ℝ), (∀ i, IsAdmissiblePerturbation f (h i)) ∧
       (∀ i, ContDiff ℝ r (h i)) ∧ ∀ ε > 0, ∃ s : EuclideanSpace ℝ ι, ‖s‖ < ε ∧
+        (∀ x, fderiv ℝ (perturb f h s) x = 0 ↔ fderiv ℝ f x = 0) ∧
         (∀ x, IsNondegenerateCriticalPoint (perturb f h s) x ↔
           IsNondegenerateCriticalPoint f x) ∧
         ∀ ⦃K' : ℝ≥0⦄ (hf' : LipschitzWith K' (∇ (perturb f h s))),
@@ -818,10 +819,15 @@ theorem exists_isMorseSmale_perturb {r : ℕ∞} (hr : ((finrank ℝ E + 2 : ℕ
   obtain ⟨δ, hδ, hiff⟩ := exists_pos_forall_isNondegenerateCriticalPoint_perturb_iff hfs1
     (fun i ↦ (hha i).contDiff.of_le one_le_two) (fun i ↦ (hha i).hasCompactSupport)
     fun i ↦ (hha i).disjoint
+  obtain ⟨δ', hδ', hcrit⟩ := exists_pos_forall_fderiv_perturb_eq_zero_iff hfs1
+    (fun i ↦ (hha i).contDiff.of_le one_le_two) (fun i ↦ (hha i).hasCompactSupport)
+    fun i ↦ (hha i).disjoint
   refine ⟨ι, inferInstance, h, hha, hhr, fun ε hε ↦ ?_⟩
-  obtain ⟨s, hs, htr⟩ := hdense (min ε δ) (lt_min hε hδ)
-  have hiff' := hiff s (hs.trans_le (min_le_right _ _))
-  refine ⟨s, hs.trans_le (min_le_left _ _), hiff', fun K' hf' ↦ .of_forall fun p q y hp hq hy ↦ ?_⟩
+  obtain ⟨s, hs, htr⟩ := hdense (min ε (min δ δ')) (lt_min hε (lt_min hδ hδ'))
+  have hiff' := hiff s (hs.trans_le ((min_le_right _ _).trans (min_le_left _ _)))
+  refine ⟨s, hs.trans_le (min_le_left _ _),
+    hcrit s (hs.trans_le ((min_le_right _ _).trans (min_le_right _ _))), hiff',
+    fun K' hf' ↦ .of_forall fun p q y hp hq hy ↦ ?_⟩
   exact htr hf' hp hq
     ((hMub (mem_image_of_mem f ((hiff' p).1 hp).fderiv_eq_zero)).trans_lt (lt_add_one M)) hy
 

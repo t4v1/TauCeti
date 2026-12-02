@@ -679,4 +679,89 @@ private theorem DenseBelow.step {r : ℕ∞} (hr : ((finrank ℝ E + 2 : ℕ) : 
   exact key _ hf' (perturb_perturb_sumElim f h k s₀ s₁).symm
     (hiff₂ _ (hs'.trans_lt (by linarith)))
 
+/-- Below a real number there is a level above all the smaller elements of a finite set. -/
+private theorem exists_lt_forall_mem_finset_lt (V : Finset ℝ) (v : ℝ) :
+    ∃ c < v, ∀ w ∈ V, w < v → w < c := by
+  by_cases hW : (V.filter (· < v)).Nonempty
+  · obtain ⟨-, hmv⟩ := Finset.mem_filter.1 (Finset.max'_mem _ hW)
+    refine ⟨((V.filter (· < v)).max' hW + v) / 2, by linarith, fun w hw hwv ↦ ?_⟩
+    have h1 := Finset.le_max' (V.filter (· < v)) w (Finset.mem_filter.2 ⟨hw, hwv⟩)
+    linarith
+  · exact ⟨v - 1, by linarith, fun w hw hwv ↦
+      absurd (⟨w, Finset.mem_filter.2 ⟨hw, hwv⟩⟩ : (V.filter (· < v)).Nonempty) hW⟩
+
+/-- The statement holds below every level, by induction on the number of critical values below
+it. -/
+private theorem denseBelow {r : ℕ∞} (hr : ((finrank ℝ E + 2 : ℕ) : ℕ∞) ≤ r)
+    (hfs : ContDiff ℝ r f) (hf : LipschitzWith K (∇ f))
+    (hM : HasNondegenerateCriticalPointsOn f univ)
+    (hcompact : ∀ c : ℝ, IsCompact {z | f z ≤ c}) (hfin : {x | fderiv ℝ f x = 0}.Finite)
+    (c : ℝ) : DenseBelow f r c := by
+  classical
+  set V : Finset ℝ := hfin.toFinset.image f with hV
+  have hmem : ∀ a, fderiv ℝ f a = 0 → f a ∈ V := fun a ha ↦
+    Finset.mem_image_of_mem f (hfin.mem_toFinset.2 ha)
+  suffices H : ∀ n : ℕ, ∀ c, (V.filter (· < c)).card ≤ n → DenseBelow f r c from H _ c le_rfl
+  intro n
+  induction n with
+  | zero =>
+    intro c hc
+    refine DenseBelow.of_forall_le fun a ha ↦ not_lt.1 fun hlt ↦ ?_
+    have h1 : f a ∈ V.filter (· < c) := Finset.mem_filter.2 ⟨hmem a ha, hlt⟩
+    rw [Finset.card_eq_zero.1 (Nat.le_zero.1 hc)] at h1
+    exact Finset.notMem_empty _ h1
+  | succ n ih =>
+    intro c hc
+    by_cases hne : (V.filter (· < c)).Nonempty
+    · -- The largest critical value `v` below `c`, and a level `c₀` just below it.
+      obtain ⟨-, hvc⟩ := Finset.mem_filter.1 (Finset.max'_mem _ hne)
+      obtain ⟨c₀, hc₀, hlow⟩ := exists_lt_forall_mem_finset_lt V ((V.filter (· < c)).max' hne)
+      refine DenseBelow.step hr hfs hf hM hcompact hfin hc₀ hvc.le
+        (fun a ha hlt ↦ hlow _ (hmem a ha) hlt) (fun a ha hlt ↦ ?_) (ih c₀ ?_)
+      · rcases (Finset.le_max' (V.filter (· < c)) _
+          (Finset.mem_filter.2 ⟨hmem a ha, hlt⟩)).lt_or_eq with h | h
+        · exact Or.inl (hlow _ (hmem a ha) h)
+        · exact Or.inr h
+      · have hsub : V.filter (· < c₀) ⊂ V.filter (· < c) := by
+          refine Finset.ssubset_iff_subset_ne.2 ⟨fun w hw ↦ ?_, fun heq ↦ ?_⟩
+          · obtain ⟨hw1, hw2⟩ := Finset.mem_filter.1 hw
+            exact Finset.mem_filter.2 ⟨hw1, hw2.trans (hc₀.trans hvc)⟩
+          · have h1 : (V.filter (· < c)).max' hne ∈ V.filter (· < c₀) := by
+              rw [heq]
+              exact Finset.max'_mem _ hne
+            exact lt_asymm (Finset.mem_filter.1 h1).2 hc₀
+        exact Nat.le_of_lt_succ ((Finset.card_lt_card hsub).trans_le hc)
+    · exact DenseBelow.of_forall_le fun a ha ↦ not_lt.1 fun hlt ↦
+        hne ⟨f a, Finset.mem_filter.2 ⟨hmem a ha, hlt⟩⟩
+
+/-- **Morse–Smale functions are dense among the admissible perturbations.** Let `f` be a `C^r`
+function on a finite-dimensional real inner product space `E`, with `r ≥ dim E + 2`, whose gradient
+is globally Lipschitz, whose critical points are nondegenerate and finite in number, and whose
+sublevel sets are compact. Then there is a finite family `h` of admissible `C^r` perturbations of
+`f` such that, for parameters `s` arbitrarily close to `0`, the function `f + ∑ sᵢ hᵢ` has the same
+nondegenerate critical points as `f` and satisfies the Morse–Smale condition. -/
+theorem exists_isMorseSmale_perturb {r : ℕ∞} (hr : ((finrank ℝ E + 2 : ℕ) : ℕ∞) ≤ r)
+    (hfs : ContDiff ℝ r f) (hf : LipschitzWith K (∇ f))
+    (hM : HasNondegenerateCriticalPointsOn f univ)
+    (hcompact : ∀ c : ℝ, IsCompact {z | f z ≤ c}) (hfin : {x | fderiv ℝ f x = 0}.Finite) :
+    ∃ (ι : Type) (_ : Fintype ι) (h : ι → E → ℝ), (∀ i, IsAdmissiblePerturbation f (h i)) ∧
+      (∀ i, ContDiff ℝ r (h i)) ∧ ∀ ε > 0, ∃ s : EuclideanSpace ℝ ι, ‖s‖ < ε ∧
+        (∀ x, IsNondegenerateCriticalPoint (perturb f h s) x ↔
+          IsNondegenerateCriticalPoint f x) ∧
+        ∀ ⦃K' : ℝ≥0⦄ (hf' : LipschitzWith K' (∇ (perturb f h s))),
+          IsMorseSmale (perturb f h s) hf' := by
+  obtain ⟨M, hMub⟩ := (hfin.image f).bddAbove
+  obtain ⟨ι, _, h, hha, hhr, -, hdense⟩ := denseBelow hr hfs hf hM hcompact hfin (M + 1)
+  have hfs1 : ContDiff ℝ 1 f :=
+    hfs.of_le (WithTop.coe_le_coe.2 (le_trans (by exact_mod_cast Nat.le_add_left 1 _) hr))
+  obtain ⟨δ, hδ, hiff⟩ := exists_pos_forall_isNondegenerateCriticalPoint_perturb_iff hfs1
+    (fun i ↦ (hha i).contDiff.of_le one_le_two) (fun i ↦ (hha i).hasCompactSupport)
+    fun i ↦ (hha i).disjoint
+  refine ⟨ι, inferInstance, h, hha, hhr, fun ε hε ↦ ?_⟩
+  obtain ⟨s, hs, htr⟩ := hdense (min ε δ) (lt_min hε hδ)
+  have hiff' := hiff s (hs.trans_le (min_le_right _ _))
+  refine ⟨s, hs.trans_le (min_le_left _ _), hiff', fun K' hf' ↦ .of_forall fun p q y hp hq hy ↦ ?_⟩
+  exact htr hf' hp hq
+    ((hMub (mem_image_of_mem f ((hiff' p).1 hp).fderiv_eq_zero)).trans_lt (lt_add_one M)) hy
+
 end TauCeti

@@ -609,15 +609,16 @@ private theorem exists_pos_ae_span_eq_top_of_value_eq (ν : Measure (EuclideanSp
         rw [range_fst_fderiv_perturbedFlow_perturb_sup_span hfs2 hf (fun j ↦ (hka j).contDiff)
           (fun j ↦ (hka j).hasCompactSupport) (fun i ↦ (hha i).contDiff) s₀ hg (havoid x hx)]
         exact (hslab x hx.1 hx.2).2
-  obtain ⟨δ', hδ', hlt⟩ := exists_pos_forall_value_negativeGradientFlow_perturb_lt hgd hg
-    (fun j ↦ (hka j).contDiff) (fun j ↦ (hka j).hasCompactSupport) hC (T := T) (c := c₁)
-    fun x hx ↦ by
+  obtain ⟨δ', hδ', hlt⟩ := exists_pos_forall_mapsTo_negativeGradientFlow_perturb hgd hg
+    (fun j ↦ (hka j).contDiff) (fun j ↦ (hka j).hasCompactSupport) hC
+    (isOpen_lt hgd.continuous continuous_const : IsOpen {y | g y < c₁}) (T := T) fun x hx ↦ by
+      change g (negativeGradientFlow g hg T x) < c₁
       rw [hend x hx, hgf _ (hslab x hx.1 hx.2).1.1.le]
       exact (hslab x hx.1 hx.2).1.2
   refine ⟨min δ δ', lt_min hδ hδ', ?_⟩
   filter_upwards [hae] with s hs hsδ K₁ hG x hxu hx3 hxs
   exact hs (hsδ.trans_le (min_le_left _ _)) hG x ⟨hxu, hx3⟩
-    (hlt s (hsδ.trans_le (min_le_right _ _)) hG x ⟨hxu, hx3⟩) hxs
+    (hlt s (hsδ.trans_le (min_le_right _ _)) hG ⟨hxu, hx3⟩) hxs
 
 /-! ### The induction over the critical values -/
 

@@ -439,7 +439,6 @@ private theorem span_eq_top_of_value_eq (hfs : ContDiff ℝ 2 f) (hf : Lipschitz
     ⟨(hlt.trans hc1).trans (h12.trans h23), hpv ▸ h3v⟩
   -- At the level `c₃` it passes through the unstable set of `p` for `f`.
   have hxu : φ t₀ y ∈ Flow.unstableSet φ p := Flow.isInvariant_unstableSet φ p t₀ hy.1
-  have hxs : φ t₀ y ∈ Flow.stableSet φ q := Flow.isInvariant_stableSet φ q t₀ hy.2
   have hxg : g (φ t₀ y) = c₃ := by
     rw [hgf _ (by rw [ht₀]; exact (hc1.trans (h12.trans h23)).le), ht₀]
   have hxug : φ t₀ y ∈ Flow.unstableSet (negativeGradientFlow g hg) p :=
@@ -448,7 +447,8 @@ private theorem span_eq_top_of_value_eq (hfs : ContDiff ℝ 2 f) (hf : Lipschitz
   have hxuf : φ t₀ y ∈ Flow.unstableSet (negativeGradientFlow f hf) p :=
     ((unstableSet_perturb_inter_preimage_Ici hf hg hh p).subset
       ⟨hxug, show c ≤ f (φ t₀ y) by rw [ht₀]; exact (hc1.trans (h12.trans h23)).le⟩).1
-  have h1 := hstep hxuf ht₀ (Flow.isInvariant_stableSet φ q T hxs)
+  have h1 := hstep hxuf ht₀
+    (Flow.isInvariant_stableSet φ q T (Flow.isInvariant_stableSet φ q t₀ hy.2))
   have hdiff := differentiable_negativeGradientFlow_apply G hG hGs
   have h2 := (_root_.Flow.span_tangentConeAt_sup_span_tangentConeAt_apply_eq_top_iff
     (Flow.isInvariant_unstableSet φ p) (Flow.isInvariant_stableSet φ q)
@@ -570,9 +570,8 @@ private theorem exists_pos_ae_span_eq_top_of_value_eq (ν : Measure (EuclideanSp
           (negativeGradientFlow (perturb (perturb f h s₀) k s₁) hG T x)) = ⊤ := by
   set g := perturb f h s₀
   set C := Flow.unstableSet (negativeGradientFlow f hf) p ∩ {z | f z = c₃}
-  have hr2 : (2 : WithTop ℕ∞) ≤ r := by
-    have h2 : (2 : ℕ∞) ≤ r := le_trans (by exact_mod_cast Nat.le_add_left 2 _) hr
-    exact WithTop.coe_le_coe.2 h2
+  have hr2 : (2 : WithTop ℕ∞) ≤ r :=
+    WithTop.coe_le_coe.2 (le_trans (by exact_mod_cast Nat.le_add_left 2 _) hr)
   have hfs2 : ContDiff ℝ 2 f := hfs.of_le hr2
   have hgs : ContDiff ℝ r g := contDiff_perturb hfs hhr s₀
   have hgd : Differentiable ℝ g := (hgs.of_le hr2).differentiable (by norm_num)
@@ -619,6 +618,70 @@ private theorem exists_pos_ae_span_eq_top_of_value_eq (ν : Measure (EuclideanSp
   filter_upwards [hae] with s hs hsδ K₁ hG x hxu hx3 hxs
   exact hs (hsδ.trans_le (min_le_left _ _)) hG x ⟨hxu, hx3⟩
     (hlt s (hsδ.trans_le (min_le_right _ _)) hG ⟨hxu, hx3⟩) hxs
+
+/-- A property that holds for almost every small parameter holds for some parameter in every
+small ball around `0`. -/
+private theorem exists_norm_lt_of_ae {ν : Measure (EuclideanSpace ℝ κ)} [ν.IsAddHaarMeasure]
+    {P : EuclideanSpace ℝ κ → Prop} {δ ρ : ℝ} (hae : ∀ᵐ s ∂ν, ‖s‖ < δ → P s) (hρ : 0 < ρ)
+    (hρδ : ρ ≤ δ) : ∃ s, ‖s‖ < ρ ∧ P s := by
+  have hfreq : ∃ᵐ s ∂ν, s ∈ Metric.ball (0 : EuclideanSpace ℝ κ) ρ :=
+    frequently_ae_mem_iff.2 (Metric.isOpen_ball.measure_pos ν (Metric.nonempty_ball.2 hρ)).ne'
+  obtain ⟨s, hsb, hs⟩ := (hfreq.and_eventually hae).exists
+  have hsρ : ‖s‖ < ρ := mem_ball_zero_iff.1 hsb
+  exact ⟨s, hsρ, hs (hsρ.trans_le hρδ)⟩
+
+/-- **All pairs with source on the level `v`, for almost every small parameter.** The conclusion of
+`exists_pos_ae_span_eq_top_of_value_eq` for all pairs of critical points of `f` whose source has
+value `v` at once, when `f` has finitely many critical points, all nondegenerate, compact sublevel
+sets and no critical value in `[c, v)`. -/
+private theorem exists_pos_ae_forall_span_eq_top_of_value_eq (ν : Measure (EuclideanSpace ℝ κ))
+    [ν.IsAddHaarMeasure] {r : ℕ∞} (hr : ((finrank ℝ E + 2 : ℕ) : ℕ∞) ≤ r)
+    (hfs : ContDiff ℝ r f) (hf : LipschitzWith K (∇ f))
+    (hM : HasNondegenerateCriticalPointsOn f univ)
+    (hcompact : ∀ c : ℝ, IsCompact {z | f z ≤ c}) (hfin : {x | fderiv ℝ f x = 0}.Finite)
+    (hha : ∀ i, IsAdmissiblePerturbation f (h i)) (hhr : ∀ i, ContDiff ℝ r (h i))
+    (hka : ∀ j, IsAdmissiblePerturbation f (k j)) (hkr : ∀ j, ContDiff ℝ r (k j))
+    {s₀ : EuclideanSpace ℝ ι} {K₀ : ℝ≥0} (hg : LipschitzWith K₀ (∇ (perturb f h s₀)))
+    {c c₁ c₂ c₃ v T : ℝ} (hc1 : c < c₁) (h12 : c₁ < c₂) (h23 : c₂ < c₃) (hT : 0 < T)
+    (hh : ∀ i, tsupport (h i) ⊆ f ⁻¹' Iio c) (hk : ∀ j, tsupport (k j) ⊆ f ⁻¹' Ioo c₁ c₂)
+    (hiff₀ : ∀ x, IsNondegenerateCriticalPoint (perturb f h s₀) x ↔
+      IsNondegenerateCriticalPoint f x)
+    (hv : ∀ a, fderiv ℝ f a = 0 → f a < v → f a < c)
+    (hslab : ∀ p x, fderiv ℝ f p = 0 → f p = v →
+      x ∈ Flow.unstableSet (negativeGradientFlow f hf) p → f x = c₃ →
+      f (negativeGradientFlow f hf T x) ∈ Ioo c c₁ ∧
+      LinearMap.range (((ContinuousLinearMap.fst ℝ E (EuclideanSpace ℝ κ)).comp
+          ((fderiv ℝ (perturbedFlow f k hf (fun j ↦ (hka j).contDiff)
+              (fun j ↦ (hka j).hasCompactSupport) T) (x, 0)).comp
+            (ContinuousLinearMap.inr ℝ E (EuclideanSpace ℝ κ)))) :
+            EuclideanSpace ℝ κ →ₗ[ℝ] E) ⊔
+        (ℝ ∙ ∇ f (negativeGradientFlow f hf T x)) = ⊤) :
+    ∃ δ > 0, ∀ᵐ s₁ ∂ν, ‖s₁‖ < δ → ∀ a ∈ hfin.toFinset ×ˢ hfin.toFinset, f a.1 = v →
+      ∀ ⦃K₁ : ℝ≥0⦄ (hG : LipschitzWith K₁ (∇ (perturb (perturb f h s₀) k s₁))) ⦃x : E⦄,
+      x ∈ Flow.unstableSet (negativeGradientFlow f hf) a.1 → f x = c₃ →
+      negativeGradientFlow (perturb (perturb f h s₀) k s₁) hG T x ∈
+        Flow.stableSet (negativeGradientFlow (perturb (perturb f h s₀) k s₁) hG) a.2 →
+      Submodule.span ℝ (tangentConeAt ℝ
+          (Flow.unstableSet (negativeGradientFlow (perturb (perturb f h s₀) k s₁) hG) a.1)
+          (negativeGradientFlow (perturb (perturb f h s₀) k s₁) hG T x)) ⊔
+        Submodule.span ℝ (tangentConeAt ℝ
+          (Flow.stableSet (negativeGradientFlow (perturb (perturb f h s₀) k s₁) hG) a.2)
+          (negativeGradientFlow (perturb (perturb f h s₀) k s₁) hG T x)) = ⊤ := by
+  have hfs2 : ContDiff ℝ 2 f := hfs.of_le (WithTop.coe_le_coe.2
+    (le_trans (by exact_mod_cast Nat.le_add_left 2 _) hr))
+  refine exists_pos_ae_forall_mem_finset ν _ fun a ha ↦ ?_
+  by_cases hpv : f a.1 = v
+  · have hp : fderiv ℝ f a.1 = 0 := hfin.mem_toFinset.1 (Finset.mem_product.1 ha).1
+    have hq : fderiv ℝ f a.2 = 0 := hfin.mem_toFinset.1 (Finset.mem_product.1 ha).2
+    obtain ⟨δ, hδ, h1⟩ := exists_pos_ae_span_eq_top_of_value_eq ν hr hfs hf hha hhr hka
+      hkr hg hc1 h12 h23 hT hh hk hiff₀
+      (hasNondegenerateCriticalPointsOn_iff.1 hM (mem_univ _) hp)
+      (hasNondegenerateCriticalPointsOn_iff.1 hM (mem_univ _) hq)
+      (isCompact_unstableSet_inter_level_of_isCompact_sublevel hfs2 hf hM (hcompact _)
+        fun b hb hlt ↦ (hv b hb.fderiv_eq_zero (hpv ▸ hlt)).trans (hc1.trans (h12.trans h23)))
+      fun x hxu hx3 ↦ hslab a.1 x hp hpv hxu hx3
+    exact ⟨δ, hδ, h1.mono fun s hs hsδ _ ↦ hs hsδ⟩
+  · exact ⟨1, one_pos, .of_forall fun s _ h ↦ absurd h hpv⟩
 
 /-! ### The induction over the critical values -/
 
@@ -688,38 +751,12 @@ private theorem DenseBelow.step {r : ℕ∞} (hr : ((finrank ℝ E + 2 : ℕ) : 
   obtain ⟨K₀, hg⟩ := exists_lipschitzWith_gradient_perturb hd hf (fun i ↦ (hha i).contDiff)
     (fun i ↦ (hha i).hasCompactSupport) s₀
   -- For almost every small parameter of the slab family, all pairs of the level `v` are transverse.
-  obtain ⟨δ₁, hδ₁, hae⟩ := exists_pos_ae_forall_mem_finset
-    (volume : Measure (EuclideanSpace ℝ (Fin n))) (hfin.toFinset ×ˢ hfin.toFinset)
-    (A := fun a s₁ ↦ f a.1 = v → ∀ ⦃K₁ : ℝ≥0⦄
-      (hG : LipschitzWith K₁ (∇ (perturb (perturb f h s₀) k s₁))) ⦃x : E⦄,
-      x ∈ Flow.unstableSet (negativeGradientFlow f hf) a.1 → f x = c₃ →
-      negativeGradientFlow (perturb (perturb f h s₀) k s₁) hG T x ∈
-        Flow.stableSet (negativeGradientFlow (perturb (perturb f h s₀) k s₁) hG) a.2 →
-      Submodule.span ℝ (tangentConeAt ℝ
-          (Flow.unstableSet (negativeGradientFlow (perturb (perturb f h s₀) k s₁) hG) a.1)
-          (negativeGradientFlow (perturb (perturb f h s₀) k s₁) hG T x)) ⊔
-        Submodule.span ℝ (tangentConeAt ℝ
-          (Flow.stableSet (negativeGradientFlow (perturb (perturb f h s₀) k s₁) hG) a.2)
-          (negativeGradientFlow (perturb (perturb f h s₀) k s₁) hG T x)) = ⊤) fun a ha ↦ by
-      by_cases hpv : f a.1 = v
-      · have hp : fderiv ℝ f a.1 = 0 := hfin.mem_toFinset.1 (Finset.mem_product.1 ha).1
-        have hq : fderiv ℝ f a.2 = 0 := hfin.mem_toFinset.1 (Finset.mem_product.1 ha).2
-        obtain ⟨δ, hδ, h1⟩ := exists_pos_ae_span_eq_top_of_value_eq volume hr hfs hf hha hhr hka
-          hkr hg hc1 h12 h23 hT hh hk hiff₀'
-          (hasNondegenerateCriticalPointsOn_iff.1 hM (mem_univ _) hp)
-          (hasNondegenerateCriticalPointsOn_iff.1 hM (mem_univ _) hq)
-          (isCompact_unstableSet_inter_level_of_isCompact_sublevel hfs2 hf hM (hcompact _)
-            fun b hb hlt ↦ (hv b hb.fderiv_eq_zero (hpv ▸ hlt)).trans (hc1.trans (h12.trans h23)))
-          fun x hxu hx3 ↦ hslab a.1 x hp hpv hxu hx3
-        exact ⟨δ, hδ, h1.mono fun s hs hsδ _ ↦ hs hsδ⟩
-      · exact ⟨1, one_pos, .of_forall fun s _ h ↦ absurd h hpv⟩
+  obtain ⟨δ₁, hδ₁, hae⟩ := exists_pos_ae_forall_span_eq_top_of_value_eq
+    (volume : Measure (EuclideanSpace ℝ (Fin n))) hr hfs hf hM hcompact hfin hha hhr hka hkr hg
+    hc1 h12 h23 hT hh hk hiff₀' hv hslab
   -- Choose such a parameter, small.
-  have hρ : 0 < min δ₁ (min (ε / 2) (δ₂ / 2)) := lt_min hδ₁ (lt_min (half_pos hε) (half_pos hδ₂))
-  have hfreq : ∃ᵐ s₁ ∂(volume : Measure (EuclideanSpace ℝ (Fin n))),
-      s₁ ∈ Metric.ball (0 : EuclideanSpace ℝ (Fin n)) (min δ₁ (min (ε / 2) (δ₂ / 2))) :=
-    frequently_ae_mem_iff.2 (Metric.isOpen_ball.measure_pos volume (Metric.nonempty_ball.2 hρ)).ne'
-  obtain ⟨s₁, hs₁b, hs₁⟩ := (hfreq.and_eventually hae).exists
-  have hs₁n : ‖s₁‖ < min δ₁ (min (ε / 2) (δ₂ / 2)) := mem_ball_zero_iff.1 hs₁b
+  obtain ⟨s₁, hs₁n, hs₁⟩ := exists_norm_lt_of_ae hae
+    (lt_min hδ₁ (lt_min (half_pos hε) (half_pos hδ₂))) (min_le_left _ _)
   have hs' := norm_sumPiLpEquivProdLpPiLp_symm_toLp_le s₀ s₁
   have hs₀ε : ‖s₀‖ < ε / 2 := hs₀.trans_le ((min_le_left _ _).trans (min_le_left _ _))
   have hs₀δ : ‖s₀‖ < δ₂ / 2 := hs₀.trans_le (min_le_right _ _)
@@ -734,9 +771,8 @@ private theorem DenseBelow.step {r : ℕ∞} (hr : ((finrank ℝ E + 2 : ℕ) : 
     rintro F K' hF rfl hiff
     exact TransverseBelow.step hfs2 hf hha hka hF hc1 h12 h23 h3v hh hk hv hc' hiff₀' hiff
       (htr hg) fun p q x hp hpv hq hxu hx3 hxs ↦
-        hs₁ (hs₁n.trans_le (min_le_left _ _)) (p, q)
-          (Finset.mem_product.2 ⟨hfin.mem_toFinset.2 hp, hfin.mem_toFinset.2 hq⟩) hpv hF hxu hx3
-          hxs
+        hs₁ (p, q) (Finset.mem_product.2 ⟨hfin.mem_toFinset.2 hp, hfin.mem_toFinset.2 hq⟩) hpv hF
+          hxu hx3 hxs
   intro K' hf'
   exact key _ hf' (perturb_perturb_sumElim f h k s₀ s₁).symm
     (hiff₂ _ (hs'.trans_lt (by linarith)))

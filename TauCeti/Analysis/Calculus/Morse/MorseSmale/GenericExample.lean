@@ -21,8 +21,8 @@ On the Euclidean plane, the function
 
 (`TauCeti.saddlePairPotential`) satisfies the hypotheses of the genericity theorem
 `TauCeti.exists_isMorseSmale_perturb`: it is smooth, its gradient is globally Lipschitz, its
-sublevel sets are compact, and it has five critical points, all nondegenerate: the minima
-`(-1, 0)`, `(1, 1)` and `(1, -1)` and the saddles `(0, 0)` and `(1, 0)`.
+sublevel sets are compact, and it has five critical points, all nondegenerate: `(-1, 0)`,
+`(1, 1)`, `(1, -1)` and the saddles `(0, 0)` and `(1, 0)`.
 
 * **It is not Morse–Smale.** The axis `y = 0` is invariant under the negative gradient flow, and on
   it the flow is `x' = x (1 - x²) / (1 + x²)`, solved by `x = 2 / (e⁻ᵗ + √(e⁻²ᵗ + 4))`. This
@@ -30,9 +30,9 @@ sublevel sets are compact, and it has five critical points, all nondegenerate: t
   flow is not Morse–Smale (`TauCeti.not_isMorseSmale_saddlePairPotential`).
 * **It has Morse–Smale perturbations arbitrarily close to it.** The genericity theorem gives one
   finite family of smooth admissible perturbations and parameters arbitrarily close to `0` for
-  which the perturbed function has the same critical points and is Morse–Smale
-  (`TauCeti.exists_isMorseSmale_perturb_saddlePairPotential`). For such a parameter the
-  trajectory between the two saddles is gone.
+  which the perturbed function has the same critical points, is Morse–Smale, and has no
+  trajectory from `(0, 0)` to `(1, 0)`
+  (`TauCeti.exists_isMorseSmale_perturb_saddlePairPotential`).
 
 The function is of the form `A x + B y + C x * D y`, so its gradient, its Hessian and the Morse
 indices of its critical points are computed by `TauCeti.sumAddProd`.
@@ -49,7 +49,8 @@ indices of its critical points are computed by `TauCeti.sumAddProd`.
 * `TauCeti.mem_unstableSet_inter_stableSet_saddlePairPotential`: the saddle connection.
 * `TauCeti.not_isMorseSmale_saddlePairPotential`: the function is not Morse–Smale.
 * `TauCeti.exists_isMorseSmale_perturb_saddlePairPotential`: it has Morse–Smale perturbations by
-  one admissible family, with parameters arbitrarily close to `0`.
+  one admissible family, with parameters arbitrarily close to `0`, and they have no trajectory
+  between the two saddles.
 
 ## References
 
@@ -231,6 +232,38 @@ theorem contDiff_saddlePairPotential {n : WithTop ℕ∞} : ContDiff ℝ n saddl
   rw [saddlePairPotential_eq]
   exact contDiff_sumAddProd contDiff_potA contDiff_potB contDiff_potC contDiff_potD
 
+/-- The critical points off the axis `y = 0`, from the two critical point equations cleared of
+denominators: `(1 + y²)² (1 + 4 (x - 1)²) = 4` forces `x > 0`, then `x = 1` and `y = ±1`. -/
+private theorem eq_one_and_sq_eq_one_of_ne_zero {x y : ℝ} (hy0 : y ≠ 0)
+    (e1 : x * (x ^ 2 - 1) * (1 + 4 * (x - 1) ^ 2) ^ 2 * (1 + y ^ 2) +
+      16 * (x - 1) * y ^ 2 * (1 + x ^ 2) = 0)
+    (e2 : y * ((1 + y ^ 2) ^ 2 * (1 + 4 * (x - 1) ^ 2) - 4) = 0) :
+    x = 1 ∧ (y = 1 ∨ y = -1) := by
+  have e2' : (1 + y ^ 2) ^ 2 * (1 + 4 * (x - 1) ^ 2) = 4 := by
+    linarith [(mul_eq_zero.1 e2).resolve_left hy0]
+  have hy2 : 0 < y ^ 2 := by positivity
+  have h1 : 1 < (1 + y ^ 2) ^ 2 := by nlinarith
+  have ht2 : 4 * (x - 1) ^ 2 < 3 := by
+    nlinarith [mul_pos (sub_pos.2 h1) (one_add_four_mul_sq_pos x)]
+  have hxpos : 0 < x := by
+    by_contra h
+    nlinarith [sq_nonneg x, not_lt.1 h]
+  have hx1 : x = 1 := by
+    by_contra hne
+    have hbr : 0 < x * (x + 1) * (1 + 4 * (x - 1) ^ 2) ^ 2 * (1 + y ^ 2) +
+        16 * y ^ 2 * (1 + x ^ 2) :=
+      add_pos (mul_pos (mul_pos (mul_pos hxpos (by linarith)) (by positivity))
+        (one_add_sq_pos y)) (mul_pos (mul_pos (by norm_num) hy2) (one_add_sq_pos x))
+    have h0 : (x - 1) * (x * (x + 1) * (1 + 4 * (x - 1) ^ 2) ^ 2 * (1 + y ^ 2) +
+        16 * y ^ 2 * (1 + x ^ 2)) = 0 := by
+      linear_combination e1
+    exact sub_ne_zero.2 hne ((mul_eq_zero.1 h0).resolve_right hbr.ne')
+  subst hx1
+  have hy1 : (y - 1) * (y + 1) = 0 := by
+    have h0 : ((y - 1) * (y + 1)) * (y ^ 2 + 3) = 0 := by linear_combination e2'
+    exact (mul_eq_zero.1 h0).resolve_right (by positivity)
+  exact ⟨rfl, (mul_eq_zero.1 hy1).imp (fun h ↦ by linarith) fun h ↦ by linarith⟩
+
 /-- **The critical points.** The function has exactly five critical points: `(0, 0)`, `(1, 0)`,
 `(-1, 0)`, `(1, 1)` and `(1, -1)`. -/
 theorem fderiv_saddlePairPotential_eq_zero_iff {z : EuclideanSpace ℝ (Fin 2)} :
@@ -274,33 +307,9 @@ theorem fderiv_saddlePairPotential_eq_zero_iff {z : EuclideanSpace ℝ (Fin 2)} 
       rcases mul_eq_zero.1 h with h | h
       · exact Or.inr (Or.inl ⟨by linarith, rfl⟩)
       · exact Or.inr (Or.inr (Or.inl ⟨by linarith, rfl⟩))
-    · -- Off the axis: `(1 + y²)² (1 + 4 (x - 1)²) = 4` forces `x > 0`, then `x = 1`.
-      have e2' : (1 + y ^ 2) ^ 2 * (1 + 4 * (x - 1) ^ 2) = 4 := by
-        linarith [(mul_eq_zero.1 e2).resolve_left hy0]
-      have hy2 : 0 < y ^ 2 := by positivity
-      have h1 : 1 < (1 + y ^ 2) ^ 2 := by nlinarith
-      have ht2 : 4 * (x - 1) ^ 2 < 3 := by
-        nlinarith [mul_pos (sub_pos.2 h1) (one_add_four_mul_sq_pos x)]
-      have hxpos : 0 < x := by
-        by_contra h
-        nlinarith [sq_nonneg x, not_lt.1 h]
-      have hx1 : x = 1 := by
-        by_contra hne
-        have hbr : 0 < x * (x + 1) * (1 + 4 * (x - 1) ^ 2) ^ 2 * (1 + y ^ 2) +
-            16 * y ^ 2 * (1 + x ^ 2) :=
-          add_pos (mul_pos (mul_pos (mul_pos hxpos (by linarith)) (by positivity))
-            (one_add_sq_pos y)) (mul_pos (mul_pos (by norm_num) hy2) (one_add_sq_pos x))
-        have h0 : (x - 1) * (x * (x + 1) * (1 + 4 * (x - 1) ^ 2) ^ 2 * (1 + y ^ 2) +
-            16 * y ^ 2 * (1 + x ^ 2)) = 0 := by
-          linear_combination e1
-        exact sub_ne_zero.2 hne ((mul_eq_zero.1 h0).resolve_right hbr.ne')
-      subst hx1
-      have hy1 : (y - 1) * (y + 1) = 0 := by
-        have h0 : ((y - 1) * (y + 1)) * (y ^ 2 + 3) = 0 := by linear_combination e2'
-        exact (mul_eq_zero.1 h0).resolve_right (by positivity)
-      rcases mul_eq_zero.1 hy1 with h | h
-      · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, by linarith⟩)))
-      · exact Or.inr (Or.inr (Or.inr (Or.inr ⟨rfl, by linarith⟩)))
+    · rcases eq_one_and_sq_eq_one_of_ne_zero hy0 e1 e2 with ⟨rfl, h | h⟩
+      · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, h⟩)))
+      · exact Or.inr (Or.inr (Or.inr (Or.inr ⟨rfl, h⟩)))
   · rintro (⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩) <;> norm_num
 
 /-! ### The gradient is Lipschitz -/
@@ -582,8 +591,9 @@ theorem not_isMorseSmale_saddlePairPotential :
 /-- **Morse–Smale perturbations of the function exist arbitrarily close to it.** There is a finite
 family `h` of smooth admissible perturbations such that, for parameters `s` arbitrarily close to
 `0`, the function `saddlePairPotential + ∑ sᵢ hᵢ` has the same critical points, all of them
-nondegenerate, and satisfies the Morse–Smale condition, which `saddlePairPotential` itself does
-not (`TauCeti.not_isMorseSmale_saddlePairPotential`). -/
+nondegenerate, satisfies the Morse–Smale condition, which `saddlePairPotential` itself does not
+(`TauCeti.not_isMorseSmale_saddlePairPotential`), and has no trajectory from the saddle `(0, 0)`
+to the saddle `(1, 0)`. -/
 theorem exists_isMorseSmale_perturb_saddlePairPotential :
     ∃ (ι : Type) (_ : Fintype ι) (h : ι → EuclideanSpace ℝ (Fin 2) → ℝ),
       (∀ i, IsAdmissiblePerturbation saddlePairPotential (h i)) ∧
@@ -594,9 +604,35 @@ theorem exists_isMorseSmale_perturb_saddlePairPotential :
         (∀ x, IsNondegenerateCriticalPoint (perturb saddlePairPotential h s) x ↔
           IsNondegenerateCriticalPoint saddlePairPotential x) ∧
         ∀ ⦃K' : ℝ≥0⦄ (hf' : LipschitzWith K' (∇ (perturb saddlePairPotential h s))),
-          IsMorseSmale (perturb saddlePairPotential h s) hf' :=
-  exists_isMorseSmale_perturb le_top contDiff_saddlePairPotential
-    lipschitzWith_gradient_saddlePairPotential hasNondegenerateCriticalPointsOn_saddlePairPotential
-    isCompact_sublevel_saddlePairPotential finite_setOf_fderiv_saddlePairPotential_eq_zero
+          IsMorseSmale (perturb saddlePairPotential h s) hf' ∧
+          Flow.unstableSet (negativeGradientFlow (perturb saddlePairPotential h s) hf') !₂[0, 0] ∩
+            Flow.stableSet (negativeGradientFlow (perturb saddlePairPotential h s) hf')
+              !₂[1, 0] = ∅ := by
+  obtain ⟨ι, _, h, hha, hhr, hsmall⟩ := exists_isMorseSmale_perturb (r := ⊤) le_top
+    contDiff_saddlePairPotential lipschitzWith_gradient_saddlePairPotential
+    hasNondegenerateCriticalPointsOn_saddlePairPotential isCompact_sublevel_saddlePairPotential
+    finite_setOf_fderiv_saddlePairPotential_eq_zero
+  refine ⟨ι, inferInstance, h, hha, hhr, fun ε hε ↦ ?_⟩
+  obtain ⟨s, hs, hcrit, hiff, hMS⟩ := hsmall ε hε
+  refine ⟨s, hs, hcrit, hiff, fun K' hf' ↦ ⟨hMS hf', ?_⟩⟩
+  have hp : fderiv ℝ saddlePairPotential !₂[0, 0] = 0 :=
+    fderiv_saddlePairPotential_eq_zero_iff.2 (Or.inl ⟨by simp, by simp⟩)
+  have hq : fderiv ℝ saddlePairPotential !₂[1, 0] = 0 :=
+    fderiv_saddlePairPotential_eq_zero_iff.2 (Or.inr (Or.inl ⟨by simp, by simp⟩))
+  -- Near the critical points the perturbation agrees with the function, so the indices agree.
+  have hind : morseIndex (perturb saddlePairPotential h s) !₂[0, 0] ≤
+      morseIndex (perturb saddlePairPotential h s) !₂[1, 0] := by
+    rw [morseIndex_congr_of_eventuallyEq (perturb_eventuallyEq_of_fderiv_eq_zero hha s hp),
+      morseIndex_congr_of_eventuallyEq (perturb_eventuallyEq_of_fderiv_eq_zero hha s hq),
+      morseIndex_saddlePairPotential_zero, morseIndex_saddlePairPotential_one]
+  have hpq : (!₂[0, 0] : EuclideanSpace ℝ (Fin 2)) ≠ !₂[1, 0] := fun he ↦ by
+    have := congrArg (fun v : EuclideanSpace ℝ (Fin 2) ↦ v 0) he
+    simp only [Matrix.cons_val_zero] at this
+    exact zero_ne_one this
+  exact (hMS hf').unstableSet_inter_stableSet_eq_empty
+    ((hiff _).2 (isNondegenerateCriticalPoint_saddlePairPotential hp))
+    ((hiff _).2 (isNondegenerateCriticalPoint_saddlePairPotential hq))
+    (contDiff_perturb contDiff_saddlePairPotential
+      (fun i ↦ (hhr i).of_le (WithTop.coe_le_coe.2 (le_top : (2 : ℕ∞) ≤ ⊤))) s) hpq hind
 
 end TauCeti

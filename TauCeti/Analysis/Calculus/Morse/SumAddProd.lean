@@ -214,6 +214,29 @@ theorem hessianQuadraticForm_sumAddProd (hA : ContDiff ℝ 2 A) (hB : ContDiff �
   simp only [RCLike.inner_apply, conj_trivial]
   ring
 
+/-- The symmetric matrix with diagonal entries `a`, `d` bounded by `m` and off-diagonal entry `b`
+bounded by `M` has norm at most `m + M`: it is its diagonal part plus `b` times the swap of the
+two coordinates. -/
+private theorem add_mul_sq_add_add_mul_sq_le {a b d m M : ℝ} (hm : 0 ≤ m) (hM : 0 ≤ M)
+    (ha : |a| ≤ m) (hb : |b| ≤ M) (hd : |d| ≤ m) (u v : ℝ) :
+    (a * u + b * v) ^ 2 + (b * u + d * v) ^ 2 ≤ (m + M) ^ 2 * (u ^ 2 + v ^ 2) := by
+  have ha2 : a ^ 2 ≤ m ^ 2 := sq_le_sq' (by linarith [neg_abs_le a]) ((le_abs_self a).trans ha)
+  have hd2 : d ^ 2 ≤ m ^ 2 := sq_le_sq' (by linarith [neg_abs_le d]) ((le_abs_self d).trans hd)
+  have hb2 : b ^ 2 ≤ M ^ 2 := sq_le_sq' (by linarith [neg_abs_le b]) ((le_abs_self b).trans hb)
+  have hcross : |b * (a + d)| ≤ M * (2 * m) := by
+    rw [abs_mul]
+    exact mul_le_mul hb ((abs_add_le a d).trans (by linarith)) (abs_nonneg _) hM
+  have huv : |2 * (u * v)| ≤ u ^ 2 + v ^ 2 := by
+    rw [abs_le]
+    constructor <;> nlinarith [sq_nonneg (u + v), sq_nonneg (u - v)]
+  have hmixed : b * (a + d) * (2 * (u * v)) ≤ M * (2 * m) * (u ^ 2 + v ^ 2) :=
+    (le_abs_self _).trans <| by
+      rw [abs_mul]
+      exact mul_le_mul hcross huv (abs_nonneg _) (by positivity)
+  nlinarith [mul_le_mul_of_nonneg_right ha2 (sq_nonneg u),
+    mul_le_mul_of_nonneg_right hd2 (sq_nonneg v),
+    mul_le_mul_of_nonneg_right hb2 (add_nonneg (sq_nonneg u) (sq_nonneg v))]
+
 /-- **A Lipschitz constant for the gradient.** If the diagonal entries of the Hessian matrix of
 `A x + B y + C x * D y` are bounded by `Ma` and `Md` in absolute value at every point, and the
 off-diagonal entry by `Mb`, its gradient is `(max Ma Md + Mb)`-Lipschitz. -/
@@ -241,35 +264,10 @@ theorem lipschitzWith_gradient_sumAddProd (hA : ContDiff ℝ 2 A) (hB : ContDiff
     rw [EuclideanSpace.norm_eq, Fin.sum_univ_two, Real.norm_eq_abs, Real.norm_eq_abs, sq_abs,
       sq_abs, hessField_apply]
     simp
-  set a := deriv (deriv A) (z 0) + deriv (deriv C) (z 0) * D (z 1)
-  set b := deriv C (z 0) * deriv D (z 1)
-  set d := deriv (deriv B) (z 1) + C (z 0) * deriv (deriv D) (z 1)
-  set m : ℝ := max (Ma : ℝ) Md
-  have : 0 ≤ m := le_max_of_le_left Ma.coe_nonneg
-  have ha' : |a| ≤ m := (ha (z 0) (z 1)).trans (le_max_left _ _)
-  have hd' : |d| ≤ m := (hd (z 0) (z 1)).trans (le_max_right _ _)
-  have hb' : |b| ≤ Mb := hb (z 0) (z 1)
-  -- The matrix is its diagonal part plus `b` times the swap of the two coordinates.
-  have ha2 : a ^ 2 ≤ m ^ 2 := sq_le_sq' (by linarith [neg_abs_le a]) ((le_abs_self a).trans ha')
-  have hd2 : d ^ 2 ≤ m ^ 2 := sq_le_sq' (by linarith [neg_abs_le d]) ((le_abs_self d).trans hd')
-  have hb2 : b ^ 2 ≤ (Mb : ℝ) ^ 2 :=
-    sq_le_sq' (by linarith [neg_abs_le b]) ((le_abs_self b).trans hb')
-  have hcross : |b * (a + d)| ≤ Mb * (2 * m) := by
-    rw [abs_mul]
-    exact mul_le_mul hb' ((abs_add_le a d).trans (by linarith)) (abs_nonneg _) Mb.coe_nonneg
-  have huv : |2 * (u 0 * u 1)| ≤ u 0 ^ 2 + u 1 ^ 2 := by
-    rw [abs_le]
-    constructor <;> nlinarith [sq_nonneg (u 0 + u 1), sq_nonneg (u 0 - u 1)]
-  have hmixed : b * (a + d) * (2 * (u 0 * u 1)) ≤ Mb * (2 * m) * (u 0 ^ 2 + u 1 ^ 2) :=
-    (le_abs_self _).trans <| by
-      rw [abs_mul]
-      exact mul_le_mul hcross huv (abs_nonneg _) (by positivity)
-  have hsum : (a * u 0 + b * u 1) ^ 2 + (b * u 0 + d * u 1) ^ 2 ≤
-      ((m + Mb) * √(u 0 ^ 2 + u 1 ^ 2)) ^ 2 := by
-    rw [mul_pow, Real.sq_sqrt (by positivity)]
-    nlinarith [mul_le_mul_of_nonneg_right ha2 (sq_nonneg (u 0)),
-      mul_le_mul_of_nonneg_right hd2 (sq_nonneg (u 1)),
-      mul_le_mul_of_nonneg_right hb2 (add_nonneg (sq_nonneg (u 0)) (sq_nonneg (u 1)))]
+  have hsum := add_mul_sq_add_add_mul_sq_le (le_max_of_le_left Ma.coe_nonneg) Mb.coe_nonneg
+    ((ha (z 0) (z 1)).trans (le_max_left _ (Md : ℝ))) (hb (z 0) (z 1))
+    ((hd (z 0) (z 1)).trans (le_max_right (Ma : ℝ) _)) (u 0) (u 1)
+  rw [← Real.sq_sqrt (add_nonneg (sq_nonneg (u 0)) (sq_nonneg (u 1))), ← mul_pow] at hsum
   rw [hv, hu]
   exact (Real.sqrt_le_sqrt hsum).trans_eq (Real.sqrt_sq (by positivity))
 

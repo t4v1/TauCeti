@@ -122,10 +122,6 @@ private theorem deriv_deriv_mul_sin (ε : ℝ) :
   rw [deriv_mul_sin]
   exact funext fun y ↦ ((Real.hasDerivAt_cos y).const_mul ε).deriv.trans (by ring)
 
-private theorem deriv_deriv_cos : deriv (deriv Real.cos) = fun x ↦ -Real.cos x := by
-  rw [Real.deriv_cos']
-  exact funext fun x ↦ (Real.hasDerivAt_sin x).neg.deriv
-
 /-- The first coordinate of the gradient is `-(2 + cos y) sin x`. -/
 @[simp]
 theorem gradient_tiltedTorusHeight_apply_zero (z : EuclideanSpace ℝ (Fin 2)) :
@@ -156,7 +152,7 @@ private noncomputable def hessD (ε : ℝ) (z : EuclideanSpace ℝ (Fin 2)) : �
 private theorem hessA_eq (z : EuclideanSpace ℝ (Fin 2)) :
     deriv (deriv fun x ↦ 2 * Real.cos x) (z 0) + deriv (deriv Real.cos) (z 0) * Real.cos (z 1) =
       hessA z := by
-  rw [deriv_deriv_two_mul_cos, deriv_deriv_cos, hessA]
+  simp only [deriv_deriv_two_mul_cos, Real.deriv_cos', deriv.fun_neg', Real.deriv_sin, hessA]
   ring
 
 private theorem hessB_eq (z : EuclideanSpace ℝ (Fin 2)) :
@@ -167,7 +163,7 @@ private theorem hessB_eq (z : EuclideanSpace ℝ (Fin 2)) :
 private theorem hessD_eq (ε : ℝ) (z : EuclideanSpace ℝ (Fin 2)) :
     deriv (deriv fun y ↦ ε * Real.sin y) (z 1) + Real.cos (z 0) * deriv (deriv Real.cos) (z 1) =
       hessD ε z := by
-  rw [deriv_deriv_mul_sin, deriv_deriv_cos, hessD]
+  simp only [deriv_deriv_mul_sin, Real.deriv_cos', deriv.fun_neg', Real.deriv_sin, hessD]
   ring
 
 private theorem abs_hessA_le (z : EuclideanSpace ℝ (Fin 2)) : |hessA z| ≤ 3 := by

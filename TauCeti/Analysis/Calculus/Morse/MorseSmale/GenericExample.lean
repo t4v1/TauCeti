@@ -336,4 +336,83 @@ theorem lipschitzWith_gradient_saddlePairPotential :
     exact (abs_add_mul_le (abs_one.le) (abs_potC_le x)
       (abs_deriv_deriv_potD_le y)).trans (by norm_num)
 
+/-! ### Nondegeneracy, Morse indices and compact sublevels -/
+
+/-- **The critical points are nondegenerate.** -/
+theorem isNondegenerateCriticalPoint_saddlePairPotential {z : EuclideanSpace ℝ (Fin 2)}
+    (hz : fderiv ℝ saddlePairPotential z = 0) :
+    IsNondegenerateCriticalPoint saddlePairPotential z := by
+  have hcases := fderiv_saddlePairPotential_eq_zero_iff.1 hz
+  rw [saddlePairPotential_eq] at hz ⊢
+  refine isNondegenerateCriticalPoint_sumAddProd contDiff_potA contDiff_potB contDiff_potC
+    contDiff_potD hz ?_ ?_ ?_
+  · simp only [deriv_potC, deriv_potD]
+    rcases hcases with ⟨h0, h1⟩ | ⟨h0, h1⟩ | ⟨h0, h1⟩ | ⟨h0, h1⟩ | ⟨h0, h1⟩ <;>
+      rw [h0, h1] <;> norm_num
+  · simp only [deriv_deriv_potA, deriv_deriv_potC, potD]
+    rcases hcases with ⟨h0, h1⟩ | ⟨h0, h1⟩ | ⟨h0, h1⟩ | ⟨h0, h1⟩ | ⟨h0, h1⟩ <;>
+      rw [h0, h1] <;> norm_num
+  · simp only [deriv_deriv_potB, deriv_deriv_potD, potC]
+    rcases hcases with ⟨h0, h1⟩ | ⟨h0, h1⟩ | ⟨h0, h1⟩ | ⟨h0, h1⟩ | ⟨h0, h1⟩ <;>
+      rw [h0, h1] <;> norm_num
+
+/-- **The function is a Morse function**: every critical point is nondegenerate. -/
+theorem hasNondegenerateCriticalPointsOn_saddlePairPotential :
+    HasNondegenerateCriticalPointsOn saddlePairPotential univ :=
+  hasNondegenerateCriticalPointsOn_iff.2 fun _ _ hz ↦
+    isNondegenerateCriticalPoint_saddlePairPotential hz
+
+/-- The function has finitely many critical points. -/
+theorem finite_setOf_fderiv_saddlePairPotential_eq_zero :
+    {z | fderiv ℝ saddlePairPotential z = 0}.Finite := by
+  refine (Set.toFinite ({!₂[0, 0], !₂[1, 0], !₂[-1, 0], !₂[1, 1], !₂[1, -1]} :
+    Set (EuclideanSpace ℝ (Fin 2)))).subset fun z hz ↦ ?_
+  have key : ∀ a b : ℝ, z 0 = a → z 1 = b → z = !₂[a, b] := fun a b h0 h1 ↦
+    PiLp.ext <| Fin.forall_fin_two.2 ⟨by simpa using h0, by simpa using h1⟩
+  rcases fderiv_saddlePairPotential_eq_zero_iff.1 hz with
+    ⟨h0, h1⟩ | ⟨h0, h1⟩ | ⟨h0, h1⟩ | ⟨h0, h1⟩ | ⟨h0, h1⟩ <;>
+    rw [key _ _ h0 h1] <;> simp
+
+/-- The critical point `(0, 0)` is a saddle. -/
+theorem morseIndex_saddlePairPotential_zero : morseIndex saddlePairPotential !₂[0, 0] = 1 := by
+  have hz : fderiv ℝ saddlePairPotential !₂[0, 0] = 0 :=
+    fderiv_saddlePairPotential_eq_zero_iff.2 (Or.inl ⟨by simp, by simp⟩)
+  rw [saddlePairPotential_eq] at hz ⊢
+  refine morseIndex_sumAddProd_eq_one contDiff_potA contDiff_potB contDiff_potC contDiff_potD hz
+    ?_ ?_
+  · norm_num [deriv_potC, deriv_potD]
+  · norm_num [deriv_deriv_potA, deriv_deriv_potB, deriv_deriv_potC, deriv_deriv_potD, potC, potD]
+
+/-- The critical point `(1, 0)` is a saddle. -/
+theorem morseIndex_saddlePairPotential_one : morseIndex saddlePairPotential !₂[1, 0] = 1 := by
+  have hz : fderiv ℝ saddlePairPotential !₂[1, 0] = 0 :=
+    fderiv_saddlePairPotential_eq_zero_iff.2 (Or.inr (Or.inl ⟨by simp, by simp⟩))
+  rw [saddlePairPotential_eq] at hz ⊢
+  refine morseIndex_sumAddProd_eq_one contDiff_potA contDiff_potB contDiff_potC contDiff_potD hz
+    ?_ ?_
+  · norm_num [deriv_potC, deriv_potD]
+  · norm_num [deriv_deriv_potA, deriv_deriv_potB, deriv_deriv_potC, deriv_deriv_potD, potC, potD]
+
+/-- **The sublevel sets are compact.** The function is at least `(x² + y²) / 4 - 5 / 4 - log 4`. -/
+theorem isCompact_sublevel_saddlePairPotential (c : ℝ) :
+    IsCompact {z | saddlePairPotential z ≤ c} := by
+  refine Metric.isCompact_of_isClosed_isBounded
+    (isClosed_le (contDiff_saddlePairPotential (n := 0)).continuous continuous_const) ?_
+  refine (Metric.isBounded_closedBall (x := (0 : EuclideanSpace ℝ (Fin 2)))
+    (r := √(4 * c + 5 + 4 * Real.log 4))).subset fun z hz ↦ ?_
+  have hz' : saddlePairPotential z ≤ c := hz
+  rw [saddlePairPotential_apply] at hz'
+  rw [mem_closedBall_zero_iff, EuclideanSpace.norm_eq, Fin.sum_univ_two, Real.norm_eq_abs,
+    Real.norm_eq_abs, sq_abs, sq_abs]
+  refine Real.sqrt_le_sqrt ?_
+  have hlog : Real.log (1 + z 0 ^ 2) ≤ (1 + z 0 ^ 2) / 4 - 1 + Real.log 4 := by
+    have h := Real.log_le_sub_one_of_pos (by positivity : 0 < (1 + z 0 ^ 2) / 4)
+    rw [Real.log_div (one_add_sq_pos _).ne' (by norm_num)] at h
+    linarith
+  have hfrac : 2 * z 1 ^ 2 / ((1 + z 1 ^ 2) * (1 + 4 * (z 0 - 1) ^ 2)) ≤ 2 := by
+    rw [div_le_iff₀ (by positivity)]
+    nlinarith [sq_nonneg (z 1), sq_nonneg (z 0 - 1),
+      mul_nonneg (sq_nonneg (z 1)) (sq_nonneg (z 0 - 1))]
+  linarith [sq_nonneg (z 1)]
+
 end TauCeti

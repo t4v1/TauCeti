@@ -34,12 +34,14 @@ gradient and their Morse indices reduce to one-variable calculus.
 * `TauCeti.gradient_sumAddProd_apply_zero`, `TauCeti.gradient_sumAddProd_apply_one`: the
   coordinates of the gradient; `TauCeti.fderiv_sumAddProd_eq_zero_iff`: the critical points.
 * `TauCeti.hessianQuadraticForm_sumAddProd`: the Hessian quadratic form.
-* `TauCeti.lipschitzWith_gradient_sumAddProd`: if the three entries of the Hessian matrix are
-  bounded by `M` in absolute value, the gradient is `2 M`-Lipschitz.
+* `TauCeti.lipschitzWith_gradient_sumAddProd`: if the diagonal entries of the Hessian matrix are
+  bounded by `Ma` and `Md` in absolute value and the off-diagonal entry by `Mb`, the gradient is
+  `(max Ma Md + Mb)`-Lipschitz.
 * `TauCeti.isNondegenerateCriticalPoint_sumAddProd`: a critical point where the off-diagonal entry
-  vanishes and the diagonal entries do not is nondegenerate, and
-  `TauCeti.morseIndex_sumAddProd_eq_one`: it has Morse index `1` when the diagonal entries have
-  opposite signs.
+  vanishes and the diagonal entries do not is nondegenerate.
+* `TauCeti.morseIndex_sumAddProd_eq_zero`, `TauCeti.morseIndex_sumAddProd_eq_one`,
+  `TauCeti.morseIndex_sumAddProd_eq_two`: at such a point the Morse index is `0`, `1` or `2`
+  according to whether the diagonal entries are both positive, of opposite signs, or both negative.
 -/
 
 public section
@@ -212,25 +214,22 @@ theorem hessianQuadraticForm_sumAddProd (hA : ContDiff ℝ 2 A) (hB : ContDiff �
   simp only [RCLike.inner_apply, conj_trivial]
   ring
 
-/-- **A Lipschitz constant for the gradient.** If the three entries of the Hessian matrix of
-`A x + B y + C x * D y` are bounded by `M` in absolute value at every point, its gradient is
-`2 M`-Lipschitz. -/
+/-- **A Lipschitz constant for the gradient.** If the diagonal entries of the Hessian matrix of
+`A x + B y + C x * D y` are bounded by `Ma` and `Md` in absolute value at every point, and the
+off-diagonal entry by `Mb`, its gradient is `(max Ma Md + Mb)`-Lipschitz. -/
 theorem lipschitzWith_gradient_sumAddProd (hA : ContDiff ℝ 2 A) (hB : ContDiff ℝ 2 B)
-    (hC : ContDiff ℝ 2 C) (hD : ContDiff ℝ 2 D) {M : ℝ≥0}
-    (ha : ∀ x y, |deriv (deriv A) x + deriv (deriv C) x * D y| ≤ M)
-    (hb : ∀ x y, |deriv C x * deriv D y| ≤ M)
-    (hd : ∀ x y, |deriv (deriv B) y + C x * deriv (deriv D) y| ≤ M) :
-    LipschitzWith (2 * M) (∇ (sumAddProd A B C D)) := by
+    (hC : ContDiff ℝ 2 C) (hD : ContDiff ℝ 2 D) {Ma Mb Md : ℝ≥0}
+    (ha : ∀ x y, |deriv (deriv A) x + deriv (deriv C) x * D y| ≤ Ma)
+    (hb : ∀ x y, |deriv C x * deriv D y| ≤ Mb)
+    (hd : ∀ x y, |deriv (deriv B) y + C x * deriv (deriv D) y| ≤ Md) :
+    LipschitzWith (max Ma Md + Mb) (∇ (sumAddProd A B C D)) := by
   rw [gradient_sumAddProd (hA.differentiable two_ne_zero) (hB.differentiable two_ne_zero)
     (hC.differentiable two_ne_zero) (hD.differentiable two_ne_zero)]
   refine lipschitzWith_of_nnNorm_fderiv_le
     (fun z ↦ (hasFDerivAt_gradField hA hB hC hD z).differentiableAt) fun z ↦ ?_
   rw [(hasFDerivAt_gradField hA hB hC hD z).fderiv, ← NNReal.coe_le_coe, coe_nnNorm,
-    NNReal.coe_mul, NNReal.coe_ofNat]
+    NNReal.coe_add, NNReal.coe_max]
   refine ContinuousLinearMap.opNorm_le_bound _ (by positivity) fun u ↦ ?_
-  have ha' := ha (z 0) (z 1)
-  have hb' := hb (z 0) (z 1)
-  have hd' := hd (z 0) (z 1)
   have hu : ‖u‖ = √(u 0 ^ 2 + u 1 ^ 2) := by
     rw [EuclideanSpace.norm_eq, Fin.sum_univ_two, Real.norm_eq_abs, Real.norm_eq_abs, sq_abs,
       sq_abs]
@@ -245,18 +244,32 @@ theorem lipschitzWith_gradient_sumAddProd (hA : ContDiff ℝ 2 A) (hB : ContDiff
   set a := deriv (deriv A) (z 0) + deriv (deriv C) (z 0) * D (z 1)
   set b := deriv C (z 0) * deriv D (z 1)
   set d := deriv (deriv B) (z 1) + C (z 0) * deriv (deriv D) (z 1)
-  -- Cauchy–Schwarz in each row, then the bounds on the entries.
-  have hrow0 : (a * u 0 + b * u 1) ^ 2 ≤ (a ^ 2 + b ^ 2) * (u 0 ^ 2 + u 1 ^ 2) := by
-    nlinarith [sq_nonneg (a * u 1 - b * u 0)]
-  have hrow1 : (b * u 0 + d * u 1) ^ 2 ≤ (b ^ 2 + d ^ 2) * (u 0 ^ 2 + u 1 ^ 2) := by
-    nlinarith [sq_nonneg (b * u 1 - d * u 0)]
-  have ha2 : a ^ 2 ≤ (M : ℝ) ^ 2 := by nlinarith [sq_abs a, abs_nonneg a, M.coe_nonneg]
-  have hb2 : b ^ 2 ≤ (M : ℝ) ^ 2 := by nlinarith [sq_abs b, abs_nonneg b, M.coe_nonneg]
-  have hd2 : d ^ 2 ≤ (M : ℝ) ^ 2 := by nlinarith [sq_abs d, abs_nonneg d, M.coe_nonneg]
+  set m : ℝ := max (Ma : ℝ) Md
+  have : 0 ≤ m := le_max_of_le_left Ma.coe_nonneg
+  have ha' : |a| ≤ m := (ha (z 0) (z 1)).trans (le_max_left _ _)
+  have hd' : |d| ≤ m := (hd (z 0) (z 1)).trans (le_max_right _ _)
+  have hb' : |b| ≤ Mb := hb (z 0) (z 1)
+  -- The matrix is its diagonal part plus `b` times the swap of the two coordinates.
+  have ha2 : a ^ 2 ≤ m ^ 2 := sq_le_sq' (by linarith [neg_abs_le a]) ((le_abs_self a).trans ha')
+  have hd2 : d ^ 2 ≤ m ^ 2 := sq_le_sq' (by linarith [neg_abs_le d]) ((le_abs_self d).trans hd')
+  have hb2 : b ^ 2 ≤ (Mb : ℝ) ^ 2 :=
+    sq_le_sq' (by linarith [neg_abs_le b]) ((le_abs_self b).trans hb')
+  have hcross : |b * (a + d)| ≤ Mb * (2 * m) := by
+    rw [abs_mul]
+    exact mul_le_mul hb' ((abs_add_le a d).trans (by linarith)) (abs_nonneg _) Mb.coe_nonneg
+  have huv : |2 * (u 0 * u 1)| ≤ u 0 ^ 2 + u 1 ^ 2 := by
+    rw [abs_le]
+    constructor <;> nlinarith [sq_nonneg (u 0 + u 1), sq_nonneg (u 0 - u 1)]
+  have hmixed : b * (a + d) * (2 * (u 0 * u 1)) ≤ Mb * (2 * m) * (u 0 ^ 2 + u 1 ^ 2) :=
+    (le_abs_self _).trans <| by
+      rw [abs_mul]
+      exact mul_le_mul hcross huv (abs_nonneg _) (by positivity)
   have hsum : (a * u 0 + b * u 1) ^ 2 + (b * u 0 + d * u 1) ^ 2 ≤
-      (2 * (M : ℝ) * √(u 0 ^ 2 + u 1 ^ 2)) ^ 2 := by
+      ((m + Mb) * √(u 0 ^ 2 + u 1 ^ 2)) ^ 2 := by
     rw [mul_pow, Real.sq_sqrt (by positivity)]
-    nlinarith [(by positivity : 0 ≤ u 0 ^ 2 + u 1 ^ 2), M.coe_nonneg]
+    nlinarith [mul_le_mul_of_nonneg_right ha2 (sq_nonneg (u 0)),
+      mul_le_mul_of_nonneg_right hd2 (sq_nonneg (u 1)),
+      mul_le_mul_of_nonneg_right hb2 (add_nonneg (sq_nonneg (u 0)) (sq_nonneg (u 1)))]
   rw [hv, hu]
   exact (Real.sqrt_le_sqrt hsum).trans_eq (Real.sqrt_sq (by positivity))
 
@@ -347,5 +360,32 @@ theorem morseIndex_sumAddProd_eq_one (hA : ContDiff ℝ 2 A) (hB : ContDiff ℝ 
   have hle : morseIndex (sumAddProd A B C D) z ≤ 2 := by
     simpa using morseIndex_le_finrank (f := sumAddProd A B C D) (x := z)
   omega
+
+/-- **Minima of `A x + B y + C x * D y`.** A critical point at which the off-diagonal entry of the
+Hessian matrix vanishes and the diagonal entries are positive has Morse index `0`. -/
+theorem morseIndex_sumAddProd_eq_zero (hA : ContDiff ℝ 2 A) (hB : ContDiff ℝ 2 B)
+    (hC : ContDiff ℝ 2 C) (hD : ContDiff ℝ 2 D) {z : EuclideanSpace ℝ (Fin 2)}
+    (hb : deriv C (z 0) * deriv D (z 1) = 0)
+    (ha : 0 < deriv (deriv A) (z 0) + deriv (deriv C) (z 0) * D (z 1))
+    (hd : 0 < deriv (deriv B) (z 1) + C (z 0) * deriv (deriv D) (z 1)) :
+    morseIndex (sumAddProd A B C D) z = 0 :=
+  morseIndex_eq_zero_of_posDef
+    ((EuclideanSpace.posDef_iff_of_forall_eq_sum_mul_sq
+      (hessianQuadraticForm_sumAddProd_of_mul_eq_zero hA hB hC hD hb)).2
+        (by simp [Fin.forall_fin_two, ha, hd]))
+
+/-- **Maxima of `A x + B y + C x * D y`.** A critical point at which the off-diagonal entry of the
+Hessian matrix vanishes and the diagonal entries are negative has Morse index `2`. -/
+theorem morseIndex_sumAddProd_eq_two (hA : ContDiff ℝ 2 A) (hB : ContDiff ℝ 2 B)
+    (hC : ContDiff ℝ 2 C) (hD : ContDiff ℝ 2 D) {z : EuclideanSpace ℝ (Fin 2)}
+    (hb : deriv C (z 0) * deriv D (z 1) = 0)
+    (ha : deriv (deriv A) (z 0) + deriv (deriv C) (z 0) * D (z 1) < 0)
+    (hd : deriv (deriv B) (z 1) + C (z 0) * deriv (deriv D) (z 1) < 0) :
+    morseIndex (sumAddProd A B C D) z = 2 := by
+  have hpd : (-hessianQuadraticForm (sumAddProd A B C D) z).PosDef :=
+    (EuclideanSpace.posDef_iff_of_forall_eq_sum_mul_sq
+      (neg_hessianQuadraticForm_sumAddProd_of_mul_eq_zero hA hB hC hD hb)).2
+        (by simp [Fin.forall_fin_two, ha, hd])
+  simpa using neg_hessianQuadraticForm_posDef_iff_morseIndex_eq_finrank.1 hpd
 
 end TauCeti

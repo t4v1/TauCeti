@@ -374,8 +374,9 @@ private theorem abs_add_mul_le {a c d Ma Mc Md : ℝ} (ha : |a| ≤ Ma) (hc : |c
 theorem lipschitzWith_gradient_saddlePairPotential :
     LipschitzWith (2 * 51) (∇ saddlePairPotential) := by
   rw [saddlePairPotential_eq]
-  refine lipschitzWith_gradient_sumAddProd contDiff_potA contDiff_potB contDiff_potC
-    contDiff_potD (fun x y ↦ ?_) (fun x y ↦ ?_) fun x y ↦ ?_
+  refine (lipschitzWith_gradient_sumAddProd (Ma := 51) (Mb := 51) (Md := 51) contDiff_potA
+    contDiff_potB contDiff_potC contDiff_potD (fun x y ↦ ?_) (fun x y ↦ ?_) fun x y ↦ ?_).weaken
+    (by rw [max_self, two_mul])
   · rw [deriv_deriv_potA, deriv_deriv_potC]
     exact (abs_add_mul_le (abs_deriv_deriv_potA_le x) (abs_deriv_deriv_potC_le x)
       (abs_potD_le y)).trans (by norm_num)

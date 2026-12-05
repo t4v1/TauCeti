@@ -1200,6 +1200,50 @@ theorem fst_fderiv_perturbedFlow_apply_eq_neg_integral_of_norm_lt (hfs : ContDif
     fderiv.fst hΨ] at hshift
   exact (congrArg (· (0, e)) hshift).symm
 
+/-- **The parameter derivative once the orbit has left the supports.** For a parameter `s₀` of
+norm less than `1`, if after the time `T` and up to the time `T + t` the orbit of `x` under the
+flow of `f_{s₀}` avoids the supports of the members `hᵢ` with `eᵢ ≠ 0`, then the derivative of the
+time-`(T + t)` perturbed flow in the parameter direction `e` is the image under `Dφ_t(φ_T x)` of
+the derivative of the time-`T` perturbed flow in that direction. -/
+theorem fst_fderiv_perturbedFlow_add_apply (hfs : ContDiff ℝ 2 f) (hf : LipschitzWith K (∇ f))
+    (hh : ∀ i, ContDiff ℝ 2 (h i)) (hc : ∀ i, HasCompactSupport (h i))
+    {s₀ : EuclideanSpace ℝ ι} (hs₀ : ‖s₀‖ < 1) {K' : ℝ≥0}
+    (hf' : LipschitzWith K' (∇ (perturb f h s₀))) (x : E) (e : EuclideanSpace ℝ ι) {T t : ℝ}
+    (ht : 0 ≤ t) (he : ∀ σ ∈ Icc T (T + t), ∀ i, e i ≠ 0 →
+      negativeGradientFlow (perturb f h s₀) hf' σ x ∉ tsupport (h i)) :
+    (fderiv ℝ (perturbedFlow f h hf hh hc (T + t)) (x, s₀) (0, e)).1 =
+      fderiv ℝ (negativeGradientFlow (perturb f h s₀) hf' t)
+        (negativeGradientFlow (perturb f h s₀) hf' T x)
+        (fderiv ℝ (perturbedFlow f h hf hh hc T) (x, s₀) (0, e)).1 := by
+  have hgs : ContDiff ℝ 2 (perturb f h s₀) := contDiff_perturb hfs hh s₀
+  rw [fst_fderiv_perturbedFlow_apply_eq_neg_integral_of_norm_lt hfs hf hh hc hs₀ hf',
+    fst_fderiv_perturbedFlow_apply_eq_neg_integral_of_norm_lt hfs hf hh hc hs₀ hf']
+  set φ := negativeGradientFlow (perturb f h s₀) hf'
+  set g : ℝ → E := fun σ ↦ fderiv ℝ (φ (-σ)) (φ σ x) (∑ i, e i • ∇ (h i) (φ σ x))
+  have hg : Continuous g :=
+    (continuous_fderiv_negativeGradientFlow_neg _ hf' hgs x).clm_apply
+      (continuous_finsetSum _ fun i _ ↦ continuous_const.smul
+        (((hh i).gradient_right (m := 1) (by norm_num)).continuous.comp
+          (φ.continuous continuous_id continuous_const)))
+  -- After the time `T` the integrand vanishes.
+  have hzero : ∀ σ ∈ uIcc T (T + t), g σ = 0 := fun σ hσ ↦ by
+    rw [uIcc_of_le (by linarith)] at hσ
+    have hsum : ∑ i, e i • ∇ (h i) (φ σ x) = 0 := Finset.sum_eq_zero fun i _ ↦ by
+      by_cases hei : e i = 0
+      · simp [hei]
+      · simp [gradient, fderiv_of_notMem_tsupport ℝ (he σ hσ i hei)]
+    change fderiv ℝ (φ (-σ)) (φ σ x) (∑ i, e i • ∇ (h i) (φ σ x)) = 0
+    rw [hsum, map_zero]
+  have hsplit : ∫ σ in (0 : ℝ)..T + t, g σ = ∫ σ in (0 : ℝ)..T, g σ := by
+    rw [← intervalIntegral.integral_add_adjacent_intervals (hg.intervalIntegrable 0 T)
+      (hg.intervalIntegrable T (T + t)), intervalIntegral.integral_congr hzero,
+      intervalIntegral.integral_zero, add_zero]
+  have hcomp : fderiv ℝ (φ (T + t)) x = (fderiv ℝ (φ t) (φ T x)).comp (fderiv ℝ (φ T) x) := by
+    have hφ : φ (T + t) = φ t ∘ φ T := funext fun y ↦ by rw [add_comm, Flow.map_add]; rfl
+    rw [hφ, fderiv_comp x (differentiable_negativeGradientFlow_apply _ hf' hgs t _)
+      (differentiable_negativeGradientFlow_apply _ hf' hgs T x)]
+  rw [hsplit, hcomp, ContinuousLinearMap.comp_apply, map_neg]
+
 /-- **Orbits stay in an open set under small perturbations, uniformly on compact sets.** If the
 negative-gradient flow of `f` carries every pair `(t, x)` of a compact set `S` of times and points
 into an open set `U`, then for all sufficiently small `s` so does the negative-gradient flow of

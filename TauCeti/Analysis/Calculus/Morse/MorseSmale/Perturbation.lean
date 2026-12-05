@@ -1244,6 +1244,62 @@ theorem fst_fderiv_perturbedFlow_add_apply (hfs : ContDiff ℝ 2 f) (hf : Lipsch
       (differentiable_negativeGradientFlow_apply _ hf' hgs T x)]
   rw [hsplit, hcomp, ContinuousLinearMap.comp_apply, map_neg]
 
+/-- **Spanning persists once the orbit has left the supports.** For a parameter `s₀` of norm less
+than `1` and a continuous linear map `L` of directions into the parameter space, if the parameter
+derivative of the time-`T` perturbed flow at `(x, s₀)` in the directions `L v` spans `E` together
+with the flow direction, and from the time `T` to the time `T + t` the orbit of `x` under the flow
+of `f_{s₀}` avoids the supports of the members `hᵢ` that these directions move, then the same holds
+at the time `T + t`: the derivative of the flow carries the one span onto the other. -/
+theorem range_fderiv_perturbedFlow_add_comp_sup_span_eq_top {V : Type*} [NormedAddCommGroup V]
+    [NormedSpace ℝ V] (hfs : ContDiff ℝ 2 f) (hf : LipschitzWith K (∇ f))
+    (hh : ∀ i, ContDiff ℝ 2 (h i)) (hc : ∀ i, HasCompactSupport (h i))
+    (L : V →L[ℝ] EuclideanSpace ℝ ι) {s₀ : EuclideanSpace ℝ ι} (hs₀ : ‖s₀‖ < 1) {K' : ℝ≥0}
+    (hf' : LipschitzWith K' (∇ (perturb f h s₀))) (x : E) {T t : ℝ} (ht : 0 ≤ t)
+    (he : ∀ σ ∈ Icc T (T + t), ∀ v i, L v i ≠ 0 →
+      negativeGradientFlow (perturb f h s₀) hf' σ x ∉ tsupport (h i))
+    (hspan : LinearMap.range ((((ContinuousLinearMap.fst ℝ E (EuclideanSpace ℝ ι)).comp
+          ((fderiv ℝ (perturbedFlow f h hf hh hc T) (x, s₀)).comp
+            (ContinuousLinearMap.inr ℝ E (EuclideanSpace ℝ ι)))).comp L) : V →ₗ[ℝ] E) ⊔
+        (ℝ ∙ ∇ (perturb f h s₀) (perturbedFlow f h hf hh hc T (x, s₀)).1) = ⊤) :
+    LinearMap.range ((((ContinuousLinearMap.fst ℝ E (EuclideanSpace ℝ ι)).comp
+          ((fderiv ℝ (perturbedFlow f h hf hh hc (T + t)) (x, s₀)).comp
+            (ContinuousLinearMap.inr ℝ E (EuclideanSpace ℝ ι)))).comp L) : V →ₗ[ℝ] E) ⊔
+        (ℝ ∙ ∇ (perturb f h s₀) (perturbedFlow f h hf hh hc (T + t) (x, s₀)).1) = ⊤ := by
+  have hgs : ContDiff ℝ 2 (perturb f h s₀) := contDiff_perturb hfs hh s₀
+  have hd : Differentiable ℝ f := hfs.differentiable (by norm_num)
+  have hΦ : ∀ τ, (perturbedFlow f h hf hh hc τ (x, s₀)).1 =
+      negativeGradientFlow (perturb f h s₀) hf' τ x := fun τ ↦ by
+    rw [perturbedFlow_apply_of_norm_le hd hf hh hc hs₀.le hf']
+  rw [hΦ] at hspan ⊢
+  set φ := negativeGradientFlow (perturb f h s₀) hf'
+  obtain ⟨A, hA⟩ := φ.isInvertible_fderiv (t := t) (x := φ T x)
+    (differentiable_negativeGradientFlow_apply _ hf' hgs _ _)
+    (differentiable_negativeGradientFlow_apply _ hf' hgs _ _)
+  -- The parameter derivative at `T + t` is that at `T` followed by `Dφ_t(φ_T x)`.
+  have hX : (((ContinuousLinearMap.fst ℝ E (EuclideanSpace ℝ ι)).comp
+        ((fderiv ℝ (perturbedFlow f h hf hh hc (T + t)) (x, s₀)).comp
+          (ContinuousLinearMap.inr ℝ E (EuclideanSpace ℝ ι)))).comp L) =
+      (fderiv ℝ (φ t) (φ T x)).comp (((ContinuousLinearMap.fst ℝ E (EuclideanSpace ℝ ι)).comp
+        ((fderiv ℝ (perturbedFlow f h hf hh hc T) (x, s₀)).comp
+          (ContinuousLinearMap.inr ℝ E (EuclideanSpace ℝ ι)))).comp L) := by
+    ext v
+    simpa using fst_fderiv_perturbedFlow_add_apply hfs hf hh hc hs₀ hf' x (L v) ht
+      fun σ hσ i hi ↦ he σ hσ v i hi
+  have hgrad : φ (T + t) x = φ t (φ T x) := by rw [add_comm, Flow.map_add]
+  have hv : (ℝ ∙ ∇ (perturb f h s₀) (φ (T + t) x)) =
+      (ℝ ∙ ∇ (perturb f h s₀) (φ T x)).map (A : E →ₗ[ℝ] E) := by
+    have hAv : (A : E →ₗ[ℝ] E) (∇ (perturb f h s₀) (φ T x)) =
+        ∇ (perturb f h s₀) (φ (T + t) x) := by
+      change (A : E →L[ℝ] E) _ = _
+      rw [hA, hgrad, fderiv_negativeGradientFlow_apply_gradient _ hf' hgs]
+    rw [Submodule.map_span, Set.image_singleton, hAv]
+  have hAd : ((fderiv ℝ (φ t) (φ T x) : E →L[ℝ] E) : E →ₗ[ℝ] E) = (A : E →ₗ[ℝ] E) := by
+    rw [← hA]
+    rfl
+  rw [hX, ContinuousLinearMap.toLinearMap_comp, LinearMap.range_comp, hv, hAd,
+    ← Submodule.map_sup, hspan]
+  exact Submodule.map_eq_top_iff.2 rfl
+
 /-- **Orbits stay in an open set under small perturbations, uniformly on compact sets.** If the
 negative-gradient flow of `f` carries every pair `(t, x)` of a compact set `S` of times and points
 into an open set `U`, then for all sufficiently small `s` so does the negative-gradient flow of

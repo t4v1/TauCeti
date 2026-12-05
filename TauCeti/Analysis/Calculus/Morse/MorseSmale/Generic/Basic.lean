@@ -309,6 +309,114 @@ private theorem TransverseBelow.step (hfs : ContDiff ℝ 2 f) (hf : LipschitzWit
   · exact span_eq_top_of_value_eq hfs hf hha hka hg hG hc1 h12 h23 h3v hh hk hv hp hpf hqf hpv hy
       (hstep hpf hpv hqf)
 
+/-! ### Directions of the slab family inside a concatenated family -/
+
+/-- The parameter directions of the second family in a concatenated family `Sum.elim h k`. -/
+private noncomputable def inrDirections (ι κ : Type*) [Fintype ι] [Fintype κ] :
+    EuclideanSpace ℝ κ →L[ℝ] EuclideanSpace ℝ (ι ⊕ κ) :=
+  LinearMap.toContinuousLinearMap
+    { toFun := fun d ↦ WithLp.toLp 2 (Sum.elim 0 fun j ↦ d j)
+      map_add' := fun d d' ↦ by ext (i | j) <;> simp
+      map_smul' := fun a d ↦ by ext (i | j) <;> simp }
+
+omit [Fintype ι] [Fintype κ] in
+private theorem inrDirections_apply_inl [Fintype ι] [Fintype κ] (d : EuclideanSpace ℝ κ) (i : ι) :
+    inrDirections ι κ d (Sum.inl i) = 0 := rfl
+
+omit [Fintype ι] [Fintype κ] in
+private theorem inrDirections_apply_inr [Fintype ι] [Fintype κ] (d : EuclideanSpace ℝ κ) (j : κ) :
+    inrDirections ι κ d (Sum.inr j) = d j := rfl
+
+/-- **Spanning in the directions of the slab family, for small joint parameters.** If the family
+`k` spans at the parameter `0` at every point of a compact set `C`, then so does the concatenated
+family `Sum.elim h k` in the directions of `k`, and this persists for small joint parameters. -/
+private theorem exists_pos_forall_range_inrDirections_sup_span_eq_top (hfs : ContDiff ℝ 2 f)
+    (hf : LipschitzWith K (∇ f)) {H : ι ⊕ κ → E → ℝ} (hHa : ∀ i, IsAdmissiblePerturbation f (H i))
+    (hka : ∀ j, IsAdmissiblePerturbation f (k j)) (hHk : ∀ j, k j = H (Sum.inr j))
+    {C : Set E} (hC : IsCompact C) {T : ℝ}
+    (hspan : ∀ x ∈ C,
+      LinearMap.range (((ContinuousLinearMap.fst ℝ E (EuclideanSpace ℝ κ)).comp
+          ((fderiv ℝ (perturbedFlow f k hf (fun j ↦ (hka j).contDiff)
+              (fun j ↦ (hka j).hasCompactSupport) T) (x, 0)).comp
+            (ContinuousLinearMap.inr ℝ E (EuclideanSpace ℝ κ)))) :
+            EuclideanSpace ℝ κ →ₗ[ℝ] E) ⊔
+        (ℝ ∙ ∇ f (negativeGradientFlow f hf T x)) = ⊤) :
+    ∃ δ > 0, ∀ s : EuclideanSpace ℝ (ι ⊕ κ), ‖s‖ < δ → ∀ x ∈ C,
+      LinearMap.range ((((ContinuousLinearMap.fst ℝ E (EuclideanSpace ℝ (ι ⊕ κ))).comp
+          ((fderiv ℝ (perturbedFlow f H hf (fun i ↦ (hHa i).contDiff)
+              (fun i ↦ (hHa i).hasCompactSupport) T)
+            (x, s)).comp (ContinuousLinearMap.inr ℝ E (EuclideanSpace ℝ (ι ⊕ κ))))).comp
+          (inrDirections ι κ)) : EuclideanSpace ℝ κ →ₗ[ℝ] E) ⊔
+        (ℝ ∙ ∇ (perturb f H s) (perturbedFlow f H hf (fun i ↦ (hHa i).contDiff)
+            (fun i ↦ (hHa i).hasCompactSupport) T (x, s)).1) = ⊤ := by
+  classical
+  refine exists_pos_forall_range_fderiv_perturbedFlow_comp_sup_span_eq_top hfs hf _ _ _ hC
+    fun x hx ↦ ?_
+  -- In the directions of `k`, the concatenated family moves the flow as `k` does.
+  have heq : (((ContinuousLinearMap.fst ℝ E (EuclideanSpace ℝ (ι ⊕ κ))).comp
+      ((fderiv ℝ (perturbedFlow f H hf (fun i ↦ (hHa i).contDiff)
+          (fun i ↦ (hHa i).hasCompactSupport) T) (x, 0)).comp
+        (ContinuousLinearMap.inr ℝ E (EuclideanSpace ℝ (ι ⊕ κ))))).comp
+      (inrDirections ι κ)) =
+      (ContinuousLinearMap.fst ℝ E (EuclideanSpace ℝ κ)).comp
+        ((fderiv ℝ (perturbedFlow f k hf (fun j ↦ (hka j).contDiff)
+            (fun j ↦ (hka j).hasCompactSupport) T) (x, 0)).comp
+          (ContinuousLinearMap.inr ℝ E (EuclideanSpace ℝ κ))) := by
+    refine ContinuousLinearMap.ext fun d ↦ ?_
+    simpa using fst_fderiv_perturbedFlow_inr_eq hfs hf _ _ (fun j ↦ (hka j).contDiff)
+      (fun j ↦ (hka j).hasCompactSupport) Sum.inr hHk x T (d := d)
+      (c := inrDirections ι κ d) fun i ↦ by
+        rcases i with i | j
+        · simp [inrDirections_apply_inl]
+        · simp [inrDirections_apply_inr, Finset.sum_filter]
+  rw [heq]
+  exact hspan x hx
+
+/-- **Orbits stay below a level after the time `T`, for small parameters.** If the flow of `f`
+carries a compact set `C` at the time `T` below the level `c₁`, then for small parameters the flow
+of the perturbation keeps the points of `C` below `c₁` (for `f`) at every time after `T`. -/
+private theorem exists_pos_forall_value_negativeGradientFlow_perturb_lt (hfs : ContDiff ℝ 2 f)
+    (hf : LipschitzWith K (∇ f)) (hh : ∀ i, ContDiff ℝ 2 (h i))
+    (hc : ∀ i, HasCompactSupport (h i)) {C : Set E} (hC : IsCompact C) {T c₁ : ℝ}
+    (hT : ∀ x ∈ C, f (negativeGradientFlow f hf T x) < c₁) :
+    ∃ δ > 0, ∀ s : EuclideanSpace ℝ ι, ‖s‖ < δ → ∀ ⦃K' : ℝ≥0⦄
+      (hf' : LipschitzWith K' (∇ (perturb f h s))), ∀ x ∈ C, ∀ σ, T ≤ σ →
+        f (negativeGradientFlow (perturb f h s) hf' σ x) < c₁ := by
+  have hd : Differentiable ℝ f := hfs.differentiable (by norm_num)
+  obtain rfl | hne := C.eq_empty_or_nonempty
+  · exact ⟨1, one_pos, fun s _ K' hf' x hx ↦ absurd hx (notMem_empty x)⟩
+  -- The largest value `m < c₁` of `f` on the time-`T` image of `C`, and a margin `η`.
+  have hK : IsCompact (negativeGradientFlow f hf T '' C) :=
+    hC.image ((negativeGradientFlow f hf).continuous_toFun T)
+  obtain ⟨_, ⟨y, hyC, rfl⟩, hmax⟩ := hK.exists_isMaxOn (hne.image _) hd.continuous.continuousOn
+  set m := f (negativeGradientFlow f hf T y)
+  set η := (c₁ - m) / 4
+  have hmc : m < c₁ := hT y hyC
+  have hηd : c₁ - m = 4 * η := by simp only [η]; ring
+  have hη : 0 < η := by linarith
+  obtain ⟨M, hM0, hM⟩ := exists_forall_abs_perturb_sub_le (f := f)
+    (fun i ↦ (hh i).continuous) hc
+  obtain ⟨δ, hδ, hmaps⟩ := exists_pos_forall_mapsTo_negativeGradientFlow_perturb hd hf hh hc hC
+    (hd.continuous.isOpen_preimage _ isOpen_Iio) (U := f ⁻¹' Iio (m + η)) (T := T)
+    fun x hx ↦ by
+      have h1 : f (negativeGradientFlow f hf T x) ≤ m := hmax (mem_image_of_mem _ hx)
+      simp only [mem_preimage, mem_Iio]
+      linarith
+  refine ⟨min δ (η / (M + 1)), lt_min hδ (by positivity), fun s hs K' hf' x hx σ hσ ↦ ?_⟩
+  have hsM : M * ‖s‖ ≤ η := by
+    have h1 : ‖s‖ < η / (M + 1) := hs.trans_le (min_le_right _ _)
+    rw [lt_div_iff₀ (by positivity)] at h1
+    nlinarith [norm_nonneg s]
+  have h1 := hmaps s (hs.trans_le (min_le_left _ _)) hf' hx
+  have h2 : perturb f h s (negativeGradientFlow (perturb f h s) hf' σ x) ≤
+      perturb f h s (negativeGradientFlow (perturb f h s) hf' T x) :=
+    negativeGradientFlow_orbit_antitone _ hf' x hσ
+  have h3 := hM s (negativeGradientFlow (perturb f h s) hf' σ x)
+  have h4 := hM s (negativeGradientFlow (perturb f h s) hf' T x)
+  rw [abs_le] at h3 h4
+  simp only [mem_preimage, mem_Iio] at h1
+  linarith
+
 /-! ### The step at one critical level, for almost every small parameter -/
 
 /-- **One pair with source on the level `v`, for almost every small parameter.** Let

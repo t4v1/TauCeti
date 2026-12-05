@@ -563,6 +563,102 @@ theorem unstableSet_perturb_inter_preimage_Ici
     simpa using negativeGradientFlow_orbit_antitone f hf y hτ
   exact (hc i hmem).not_ge (hy.trans hle)
 
+/-- **Stable sets on a band free of the perturbation.** Let the closed supports of the family
+avoid the band `a < f < b`, let `perturb f h s` differ from `f` by at most `η`, and let `q` be a
+point of the band with `a + η < f q`. Then on `{f < b - 2 η}` the stable set of `q` for the
+perturbed flow is that for the flow of `f`: forward orbits of these points that tend to `q`, for
+either flow, stay in the band. -/
+theorem stableSet_perturb_inter_preimage_Iio_of_abs_sub_le (hfs : ContDiff ℝ 1 f)
+    (hh : ∀ i, ContDiff ℝ 1 (h i)) (hf : LipschitzWith K (∇ f)) {s : EuclideanSpace ℝ ι}
+    {K' : ℝ≥0} (hf' : LipschitzWith K' (∇ (perturb f h s))) {a b η : ℝ}
+    (hsupp : ∀ i, Disjoint (tsupport (h i)) (f ⁻¹' Ioo a b))
+    (hη : ∀ x, |perturb f h s x - f x| ≤ η) {q : E} (hqa : a + η < f q) (hqb : f q < b) :
+    Flow.stableSet (negativeGradientFlow (perturb f h s) hf') q ∩ f ⁻¹' Iio (b - 2 * η) =
+      Flow.stableSet (negativeGradientFlow f hf) q ∩ f ⁻¹' Iio (b - 2 * η) := by
+  have hd : Differentiable ℝ f := hfs.differentiable one_ne_zero
+  have hds : Differentiable ℝ (perturb f h s) :=
+    (contDiff_perturb hfs hh s).differentiable one_ne_zero
+  have hη0 : 0 ≤ η := (abs_nonneg _).trans (hη q)
+  have hnot : ∀ z, a < f z → f z < b → ∀ i, z ∉ tsupport (h i) := fun z h1 h2 i hz ↦
+    disjoint_left.1 (hsupp i) hz ⟨h1, h2⟩
+  have hfq : perturb f h s q = f q :=
+    perturb_apply_of_forall_notMem_tsupport s (hnot q (by linarith) hqb)
+  ext y
+  refine and_congr_left fun hyb ↦ ⟨fun hy ↦ ?_, fun hy ↦ ?_⟩
+  · -- Along the perturbed orbit, the value of `f` stays between `f q - η` and `f y + 2 η`.
+    refine (mem_stableSet_perturb_iff_of_forall_negativeGradientFlow_perturb_notMem hf hf'
+      fun τ hτ ↦ hnot _ ?_ ?_).1 hy
+    · have h1 := (isNegativeGradient_negativeGradientFlow _ hf').value_le_of_mem_stableSet
+        (Flow.isInvariant_stableSet _ q τ hy) (fun _ ↦ hds _) hds.continuous.continuousAt
+      have h2 := hη (negativeGradientFlow (perturb f h s) hf' τ y)
+      rw [abs_le] at h2
+      linarith
+    · have h1 : perturb f h s (negativeGradientFlow (perturb f h s) hf' τ y) ≤
+          perturb f h s y := by
+        simpa using negativeGradientFlow_orbit_antitone _ hf' y hτ
+      have h2 := hη (negativeGradientFlow (perturb f h s) hf' τ y)
+      have h3 := hη y
+      rw [abs_le] at h2 h3
+      have : f y < b - 2 * η := hyb
+      linarith
+  · -- Along the orbit of `f`, the value of `f` stays between `f q` and `f y`.
+    refine (mem_stableSet_perturb_iff hf hf' fun τ hτ ↦ hnot _ ?_ ?_).2 hy
+    · have h1 := (isNegativeGradient_negativeGradientFlow _ hf).value_le_of_mem_stableSet
+        (Flow.isInvariant_stableSet _ q τ hy) (fun _ ↦ hd _) hd.continuous.continuousAt
+      linarith
+    · have h1 : f (negativeGradientFlow f hf τ y) ≤ f y := by
+        simpa using negativeGradientFlow_orbit_antitone f hf y hτ
+      have : f y < b - 2 * η := hyb
+      linarith
+
+/-- **Unstable sets on a band free of the perturbation.** Let the closed supports of the family
+avoid the band `a < f < b`, let `perturb f h s` differ from `f` by at most `η`, and let `p` be a
+point of the band with `f p < b - η`. Then on `{a + 2 η < f}` the unstable set of `p` for the
+perturbed flow is that for the flow of `f`: backward orbits of these points that tend to `p`, for
+either flow, stay in the band. -/
+theorem unstableSet_perturb_inter_preimage_Ioi_of_abs_sub_le (hfs : ContDiff ℝ 1 f)
+    (hh : ∀ i, ContDiff ℝ 1 (h i)) (hf : LipschitzWith K (∇ f)) {s : EuclideanSpace ℝ ι}
+    {K' : ℝ≥0} (hf' : LipschitzWith K' (∇ (perturb f h s))) {a b η : ℝ}
+    (hsupp : ∀ i, Disjoint (tsupport (h i)) (f ⁻¹' Ioo a b))
+    (hη : ∀ x, |perturb f h s x - f x| ≤ η) {p : E} (hpa : a < f p) (hpb : f p < b - η) :
+    Flow.unstableSet (negativeGradientFlow (perturb f h s) hf') p ∩ f ⁻¹' Ioi (a + 2 * η) =
+      Flow.unstableSet (negativeGradientFlow f hf) p ∩ f ⁻¹' Ioi (a + 2 * η) := by
+  have hd : Differentiable ℝ f := hfs.differentiable one_ne_zero
+  have hds : Differentiable ℝ (perturb f h s) :=
+    (contDiff_perturb hfs hh s).differentiable one_ne_zero
+  have hη0 : 0 ≤ η := (abs_nonneg _).trans (hη p)
+  have hnot : ∀ z, a < f z → f z < b → ∀ i, z ∉ tsupport (h i) := fun z h1 h2 i hz ↦
+    disjoint_left.1 (hsupp i) hz ⟨h1, h2⟩
+  have hfp : perturb f h s p = f p :=
+    perturb_apply_of_forall_notMem_tsupport s (hnot p hpa (by linarith))
+  ext y
+  refine and_congr_left fun hya ↦ ⟨fun hy ↦ ?_, fun hy ↦ ?_⟩
+  · -- Along the perturbed orbit, the value of `f` stays between `f y - 2 η` and `f p + η`.
+    refine (mem_unstableSet_perturb_iff_of_forall_negativeGradientFlow_perturb_notMem hf hf'
+      fun τ hτ ↦ hnot _ ?_ ?_).1 hy
+    · have h1 : perturb f h s y ≤
+          perturb f h s (negativeGradientFlow (perturb f h s) hf' τ y) := by
+        simpa using negativeGradientFlow_orbit_antitone _ hf' y hτ
+      have h2 := hη (negativeGradientFlow (perturb f h s) hf' τ y)
+      have h3 := hη y
+      rw [abs_le] at h2 h3
+      have : a + 2 * η < f y := hya
+      linarith
+    · have h1 := (isNegativeGradient_negativeGradientFlow _ hf').value_ge_of_mem_unstableSet
+        (Flow.isInvariant_unstableSet _ p τ hy) (fun _ ↦ hds _) hds.continuous.continuousAt
+      have h2 := hη (negativeGradientFlow (perturb f h s) hf' τ y)
+      rw [abs_le] at h2
+      linarith
+  · -- Along the orbit of `f`, the value of `f` stays between `f y` and `f p`.
+    refine (mem_unstableSet_perturb_iff hf hf' fun τ hτ ↦ hnot _ ?_ ?_).2 hy
+    · have h1 : f y ≤ f (negativeGradientFlow f hf τ y) := by
+        simpa using negativeGradientFlow_orbit_antitone f hf y hτ
+      have : a + 2 * η < f y := hya
+      linarith
+    · have h1 := (isNegativeGradient_negativeGradientFlow _ hf).value_ge_of_mem_unstableSet
+        (Flow.isInvariant_unstableSet _ p τ hy) (fun _ ↦ hd _) hd.continuous.continuousAt
+      linarith
+
 /-- **Tangent cones of stable sets below a level are unchanged.** If the family is supported where
 `f > c`, then at a point `y` with `f y < c` where `f` is continuous, the tangent cone of the stable
 set of `q` for the perturbed flow is that for the flow of `f`. -/

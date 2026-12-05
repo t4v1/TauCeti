@@ -417,6 +417,55 @@ private theorem exists_pos_forall_value_negativeGradientFlow_perturb_lt (hfs : C
   simp only [mem_preimage, mem_Iio] at h1
   linarith
 
+/-- **Spanning at every later time, for small joint parameters.** Let `k` be supported above the
+level `c₁` and span at the parameter `0` at every point of a compact set `C` that the flow of `f`
+carries below `c₁` at the time `T`. Then for small parameters of a family `H` containing `k`, the
+parameter derivative of the time-`(T + t)` perturbed flow spans `E` together with the flow direction
+at every point of `C`, for every `t ≥ 0`: after the time `T` the orbits stay below the supports of
+`k`, so its directions are carried along by the flow. -/
+private theorem exists_pos_forall_range_fderiv_perturbedFlow_add_sup_span_eq_top
+    (hfs : ContDiff ℝ 2 f) (hf : LipschitzWith K (∇ f)) {H : ι ⊕ κ → E → ℝ}
+    (hHa : ∀ i, IsAdmissiblePerturbation f (H i)) (hka : ∀ j, IsAdmissiblePerturbation f (k j))
+    (hHk : ∀ j, k j = H (Sum.inr j)) {c₁ : ℝ} (hk : ∀ j, tsupport (k j) ⊆ f ⁻¹' Ioi c₁)
+    {C : Set E} (hC : IsCompact C) {T : ℝ}
+    (hslab : ∀ x ∈ C, f (negativeGradientFlow f hf T x) < c₁ ∧
+      LinearMap.range (((ContinuousLinearMap.fst ℝ E (EuclideanSpace ℝ κ)).comp
+          ((fderiv ℝ (perturbedFlow f k hf (fun j ↦ (hka j).contDiff)
+              (fun j ↦ (hka j).hasCompactSupport) T) (x, 0)).comp
+            (ContinuousLinearMap.inr ℝ E (EuclideanSpace ℝ κ)))) :
+            EuclideanSpace ℝ κ →ₗ[ℝ] E) ⊔
+        (ℝ ∙ ∇ f (negativeGradientFlow f hf T x)) = ⊤) :
+    ∃ δ > 0, δ ≤ 1 ∧ ∀ s : EuclideanSpace ℝ (ι ⊕ κ), ‖s‖ < δ → ∀ x ∈ C, ∀ t : ℝ, 0 ≤ t →
+      LinearMap.range (((ContinuousLinearMap.fst ℝ E (EuclideanSpace ℝ (ι ⊕ κ))).comp
+          ((fderiv ℝ (perturbedFlow f H hf (fun i ↦ (hHa i).contDiff)
+              (fun i ↦ (hHa i).hasCompactSupport) (T + t)) (x, s)).comp
+            (ContinuousLinearMap.inr ℝ E (EuclideanSpace ℝ (ι ⊕ κ))))) :
+            EuclideanSpace ℝ (ι ⊕ κ) →ₗ[ℝ] E) ⊔
+        (ℝ ∙ ∇ (perturb f H s) (perturbedFlow f H hf (fun i ↦ (hHa i).contDiff)
+            (fun i ↦ (hHa i).hasCompactSupport) (T + t) (x, s)).1) = ⊤ := by
+  have hd : Differentiable ℝ f := hfs.differentiable (by norm_num)
+  obtain ⟨δ₁, hδ₁, hspan⟩ := exists_pos_forall_range_inrDirections_sup_span_eq_top hfs hf hHa hka
+    hHk hC fun x hx ↦ (hslab x hx).2
+  obtain ⟨δ₂, hδ₂, hlow⟩ := exists_pos_forall_value_negativeGradientFlow_perturb_lt hfs hf
+    (fun i ↦ (hHa i).contDiff) (fun i ↦ (hHa i).hasCompactSupport) hC fun x hx ↦ (hslab x hx).1
+  refine ⟨min (min δ₁ δ₂) 1, lt_min (lt_min hδ₁ hδ₂) one_pos, min_le_right _ _,
+    fun s hs x hx t ht ↦ ?_⟩
+  have hs₁ : ‖s‖ < δ₁ := hs.trans_le ((min_le_left _ _).trans (min_le_left _ _))
+  have hs₂ : ‖s‖ < δ₂ := hs.trans_le ((min_le_left _ _).trans (min_le_right _ _))
+  obtain ⟨K', hf'⟩ := exists_lipschitzWith_gradient_perturb hd hf (fun i ↦ (hHa i).contDiff)
+    (fun i ↦ (hHa i).hasCompactSupport) s
+  -- In the directions of `k`, spanning is carried from the time `T` to the time `T + t`.
+  have htr := range_fderiv_perturbedFlow_add_comp_sup_span_eq_top hfs hf _ _ (inrDirections ι κ)
+    (hs.trans_le (min_le_right _ _)) hf' x ht (fun σ hσ v i hi hmem ↦ by
+      rcases i with i | j
+      · exact hi (inrDirections_apply_inl v i)
+      · rw [← hHk j] at hmem
+        exact (hlow s hs₂ hf' x hx σ hσ.1).not_ge (hk j hmem).le)
+    (hspan s hs₁ x hx)
+  refine top_unique (htr.symm.le.trans (sup_le_sup_right ?_ _))
+  simp only [ContinuousLinearMap.toLinearMap_comp]
+  exact LinearMap.range_comp_le_range _ _
+
 /-! ### The step at one critical level, for almost every small parameter -/
 
 /-- **One pair with source on the level `v`, for almost every small parameter.** Let

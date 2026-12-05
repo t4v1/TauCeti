@@ -1103,6 +1103,27 @@ theorem fst_fderiv_perturbedFlow_apply_eq_neg_integral (hfs : ContDiff ℝ 2 f)
     _ = -M T (∫ σ in (0 : ℝ)..T, N σ (b σ)) := by rw [← hFTC, map_neg]
 
 /-- **The parameter derivative only sees the functions of the family.** If `h' k = h (e k)` for
+every `k`, then at the parameter `0` the derivative of the perturbed flow for `h'` in a parameter
+direction `d` is that for `h` in the direction `c` that collects the coefficients of `d` on the
+members equal to `h i`: `c i = ∑_{e k = i} d k`. -/
+theorem fst_fderiv_perturbedFlow_inr_eq {κ : Type*} [Fintype κ] [DecidableEq ι] {h' : κ → E → ℝ}
+    (hfs : ContDiff ℝ 2 f) (hf : LipschitzWith K (∇ f)) (hh : ∀ i, ContDiff ℝ 2 (h i))
+    (hc : ∀ i, HasCompactSupport (h i)) (hh' : ∀ k, ContDiff ℝ 2 (h' k))
+    (hc' : ∀ k, HasCompactSupport (h' k)) (e : κ → ι) (he : ∀ k, h' k = h (e k)) (x : E)
+    (T : ℝ) {c : EuclideanSpace ℝ ι} {d : EuclideanSpace ℝ κ}
+    (hcd : ∀ i, c i = ∑ k with e k = i, d k) :
+    (fderiv ℝ (perturbedFlow f h hf hh hc T) (x, 0) (0, c)).1 =
+      (fderiv ℝ (perturbedFlow f h' hf hh' hc' T) (x, 0) (0, d)).1 := by
+  have hsum : ∀ y, ∑ i, c i • ∇ (h i) y = ∑ k, d k • ∇ (h' k) y := fun y ↦ by
+    simp_rw [hcd, Finset.sum_smul, he]
+    rw [← Finset.sum_fiberwise Finset.univ e]
+    exact Finset.sum_congr rfl fun i _ ↦ Finset.sum_congr rfl fun k hk ↦ by
+      rw [(Finset.mem_filter.1 hk).2]
+  rw [fst_fderiv_perturbedFlow_apply_eq_neg_integral hfs hf hh hc,
+    fst_fderiv_perturbedFlow_apply_eq_neg_integral hfs hf hh' hc']
+  simp only [hsum]
+
+/-- **The parameter derivative only sees the functions of the family.** If `h' k = h (e k)` for
 every `k`, then at the parameter `0` the range of the parameter derivative of the perturbed flow
 for `h'` is contained in that for `h`. -/
 theorem range_fst_fderiv_perturbedFlow_inr_le {κ : Type*} [Fintype κ] {h' : κ → E → ℝ}
@@ -1118,20 +1139,9 @@ theorem range_fst_fderiv_perturbedFlow_inr_le {κ : Type*} [Fintype κ] {h' : κ
           (ContinuousLinearMap.inr ℝ E (EuclideanSpace ℝ ι)))) : EuclideanSpace ℝ ι →ₗ[ℝ] E) := by
   classical
   rintro _ ⟨d, rfl⟩
-  set c : EuclideanSpace ℝ ι := WithLp.toLp 2 fun i ↦ ∑ k with e k = i, d k
-  have hci : ∀ i, c i = ∑ k with e k = i, d k := fun i ↦ by simp [c]
-  -- The direction `c` collects the coefficients of `d` on the members of `h'` equal to `h i`.
-  have hsum : ∀ y, ∑ i, c i • ∇ (h i) y = ∑ k, d k • ∇ (h' k) y := fun y ↦ by
-    simp_rw [hci, Finset.sum_smul, he]
-    rw [← Finset.sum_fiberwise Finset.univ e]
-    exact Finset.sum_congr rfl fun i _ ↦ Finset.sum_congr rfl fun k hk ↦ by
-      rw [(Finset.mem_filter.1 hk).2]
-  refine ⟨c, ?_⟩
-  simp only [ContinuousLinearMap.coe_coe, ContinuousLinearMap.coe_comp, Function.comp_apply,
-    ContinuousLinearMap.inr_apply, ContinuousLinearMap.coe_fst']
-  rw [fst_fderiv_perturbedFlow_apply_eq_neg_integral hfs hf hh hc,
-    fst_fderiv_perturbedFlow_apply_eq_neg_integral hfs hf hh' hc']
-  simp only [hsum]
+  refine ⟨WithLp.toLp 2 fun i ↦ ∑ k with e k = i, d k, ?_⟩
+  simpa using fst_fderiv_perturbedFlow_inr_eq hfs hf hh hc hh' hc' e he x T (d := d)
+    (c := WithLp.toLp 2 fun i ↦ ∑ k with e k = i, d k) fun i ↦ rfl
 
 /-- **The re-centred perturbed flow.** For a parameter `s₀` of norm less than `1`, the first
 component of the perturbed flow of `f` near `(x, s₀)` is the first component of the perturbed flow

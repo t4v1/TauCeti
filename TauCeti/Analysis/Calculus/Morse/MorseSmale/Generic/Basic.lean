@@ -466,6 +466,95 @@ private theorem exists_pos_forall_range_fderiv_perturbedFlow_add_sup_span_eq_top
   simp only [ContinuousLinearMap.toLinearMap_comp]
   exact LinearMap.range_comp_le_range _ _
 
+/-- **One pair with source on the level `v`, for almost every joint parameter.** Let `H` be a
+family containing a slab family `k` supported in `c₁ < f < c₂`, with all supports of `H` below
+`c₂` and none in the band `|f - f q| < ρ` around the value of a critical point `q`. Suppose that
+the flow of `f` carries the level `c₃ > c₂` of the unstable set of `p` at the time `T` below `c₁`,
+with the parameter derivative for `k` spanning `E` together with the flow direction. Then for
+almost every small parameter `s` of `H`, the unstable set of `p` and the stable set of `q` for
+`perturb f H s` are transverse at the time-`T` images of that level. -/
+private theorem exists_pos_ae_transverseAtLevel (ν : Measure (EuclideanSpace ℝ (ι ⊕ κ)))
+    [ν.IsAddHaarMeasure] {r : WithTop ℕ∞} (hfs : ContDiff ℝ r f) (hf : LipschitzWith K (∇ f))
+    {H : ι ⊕ κ → E → ℝ} (hHa : ∀ i, IsAdmissiblePerturbation f (H i))
+    (hHr : ∀ i, ContDiff ℝ r (H i)) (hka : ∀ j, IsAdmissiblePerturbation f (k j))
+    (hHk : ∀ j, k j = H (Sum.inr j)) {c₁ c₂ c₃ T ρ : ℝ} (h23 : c₂ < c₃)
+    (hk : ∀ j, tsupport (k j) ⊆ f ⁻¹' Ioi c₁) (hH₂ : ∀ i, tsupport (H i) ⊆ f ⁻¹' Iio c₂)
+    {p q : E} (hp : IsNondegenerateCriticalPoint f p) (hq : IsNondegenerateCriticalPoint f q)
+    (hr : ((morseIndex f p - morseIndex f q : ℕ) : WithTop ℕ∞) + 2 ≤ r) (hρ : 0 < ρ)
+    (hband : ∀ i, Disjoint (tsupport (H i)) (f ⁻¹' Ioo (f q - ρ) (f q + ρ)))
+    (hC : IsCompact (Flow.unstableSet (negativeGradientFlow f hf) p ∩ {z | f z = c₃}))
+    (hslab : ∀ x ∈ Flow.unstableSet (negativeGradientFlow f hf) p ∩ {z | f z = c₃},
+      f (negativeGradientFlow f hf T x) < c₁ ∧
+      LinearMap.range (((ContinuousLinearMap.fst ℝ E (EuclideanSpace ℝ κ)).comp
+          ((fderiv ℝ (perturbedFlow f k hf (fun j ↦ (hka j).contDiff)
+              (fun j ↦ (hka j).hasCompactSupport) T) (x, 0)).comp
+            (ContinuousLinearMap.inr ℝ E (EuclideanSpace ℝ κ)))) :
+            EuclideanSpace ℝ κ →ₗ[ℝ] E) ⊔
+        (ℝ ∙ ∇ f (negativeGradientFlow f hf T x)) = ⊤) :
+    ∃ δ > 0, ∀ᵐ s ∂ν, ‖s‖ < δ → ∀ ⦃K₁ : ℝ≥0⦄ (hG : LipschitzWith K₁ (∇ (perturb f H s))),
+      TransverseAtLevel f hf (perturb f H s) hG p q c₃ T := by
+  set C := Flow.unstableSet (negativeGradientFlow f hf) p ∩ {z | f z = c₃}
+  have hfs2 : ContDiff ℝ 2 f := hfs.of_le (le_add_self.trans hr)
+  have hfc : Continuous f := hfs2.continuous
+  obtain ⟨δ₁, hδ₁, hδ₁1, hspan⟩ := exists_pos_forall_range_fderiv_perturbedFlow_add_sup_span_eq_top
+    hfs2 hf hHa hka hHk hk hC hslab
+  obtain ⟨M, hM0, hM⟩ := exists_forall_abs_perturb_sub_le (f := f)
+    (fun i ↦ (hHa i).contDiff.continuous) fun i ↦ (hHa i).hasCompactSupport
+  set δ := min δ₁ (ρ / 4 / (M + 1))
+  have hδ : 0 < δ := lt_min hδ₁ (by positivity)
+  -- The band around `f q` in which the stable set of `q` does not move.
+  set O := f ⁻¹' Ioo (f q - ρ) (f q + ρ / 2)
+  have hshrink {A B U V : Set E} (h : A ∩ U = B ∩ U) (hVU : V ⊆ U) : A ∩ V = B ∩ V := by
+    rw [← inter_eq_right.2 hVU, ← inter_assoc, h, inter_assoc]
+  have hall : ∀ n : ℕ, ∀ᵐ s ∂ν, ‖s‖ < δ → ∀ ⦃K' : ℝ≥0⦄
+      (hf' : LipschitzWith K' (∇ (perturb f H s))), ∀ x ∈ C,
+      negativeGradientFlow (perturb f H s) hf' (T + n) x ∈ O →
+      negativeGradientFlow (perturb f H s) hf' (T + n) x ∈
+        Flow.stableSet (negativeGradientFlow (perturb f H s) hf') q →
+      Submodule.span ℝ (tangentConeAt ℝ
+          (Flow.unstableSet (negativeGradientFlow (perturb f H s) hf') p)
+          (negativeGradientFlow (perturb f H s) hf' (T + n) x)) ⊔
+        Submodule.span ℝ (tangentConeAt ℝ
+          (Flow.stableSet (negativeGradientFlow (perturb f H s) hf') q)
+          (negativeGradientFlow (perturb f H s) hf' (T + n) x)) = ⊤ := fun n ↦
+    ae_span_tangentConeAt_unstableSet_sup_span_tangentConeAt_stableSet_perturb_eq_top ν hfs hf
+      (fun i ↦ (hHa i).hasCompactSupport) hHr hp hq hr (C := C) inter_subset_left
+      (hfc.isOpen_preimage _ isOpen_Ioo) (hfc.isOpen_preimage _ isOpen_Ioi) (O' := f ⁻¹' Ioi c₂)
+      (fun x hx ↦ by rw [mem_preimage, hx.2]; exact h23)
+      (fun i ↦ (hband i).mono_right (preimage_mono (Ioo_subset_Ioo_right (by linarith))))
+      ((min_le_left _ _).trans hδ₁1)
+      (fun s hs K' hf' ↦ by
+        have hsM : M * ‖s‖ ≤ ρ / 4 := by
+          have h1 : ‖s‖ < ρ / 4 / (M + 1) := hs.trans_le (min_le_right _ _)
+          rw [lt_div_iff₀ (by positivity)] at h1
+          nlinarith [norm_nonneg s]
+        refine hshrink (stableSet_perturb_inter_preimage_Iio_of_abs_sub_le
+          (hfs2.of_le one_le_two) (fun i ↦ (hHa i).contDiff.of_le one_le_two) hf hf' hband
+          (η := ρ / 4) (fun x ↦ (hM s x).trans hsM) (by linarith) (by linarith)) ?_
+        exact fun z hz ↦ by simp only [mem_preimage, mem_Iio]; linarith [hz.2])
+      (fun s _ K' hf' ↦ hshrink (unstableSet_perturb_inter_preimage_Ici hf hf' hH₂ p)
+        (preimage_mono Ioi_subset_Ici_self))
+      fun s hs x hx ↦ hspan s (hs.trans_le (min_le_left _ _)) x hx n n.cast_nonneg
+  refine ⟨δ, hδ, ?_⟩
+  filter_upwards [ae_all_iff.2 hall] with s hs hsδ K₁ hG x hxu hx3 hxs
+  have hGs : ContDiff ℝ 2 (perturb f H s) :=
+    contDiff_perturb hfs2 (fun i ↦ (hHa i).contDiff) s
+  set φ := negativeGradientFlow (perturb f H s) hG
+  -- The orbit of `φ_T x` tends to `q`, so at some integer time it enters the band `O`.
+  have hlim : Tendsto (fun t : ℝ ↦ f (φ t (φ T x))) atTop (𝓝 (f q)) :=
+    hfc.continuousAt.tendsto.comp (Flow.mem_stableSet.1 hxs)
+  obtain ⟨n, hn⟩ := ((hlim.comp tendsto_natCast_atTop_atTop).eventually
+    (isOpen_Ioo.mem_nhds (show f q ∈ Ioo (f q - ρ) (f q + ρ / 2) from
+      ⟨by linarith, by linarith⟩))).exists
+  have hTn : φ (T + n) x = φ n (φ T x) := by rw [add_comm, Flow.map_add]
+  have key := hs n hsδ hG x ⟨hxu, hx3⟩ (by rw [hTn]; exact hn)
+    (by rw [hTn]; exact Flow.isInvariant_stableSet φ q n hxs)
+  rw [hTn] at key
+  have hdiff := differentiable_negativeGradientFlow_apply _ hG hGs
+  exact (_root_.Flow.span_tangentConeAt_sup_span_tangentConeAt_apply_eq_top_iff
+    (Flow.isInvariant_unstableSet φ p) (Flow.isInvariant_stableSet φ q)
+    (hdiff (-n) _) (hdiff n _)).1 key
+
 /-! ### The step at one critical level, for almost every small parameter -/
 
 /-- **One pair with source on the level `v`, for almost every small parameter.** Let

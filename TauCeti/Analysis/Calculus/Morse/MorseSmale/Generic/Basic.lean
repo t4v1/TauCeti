@@ -17,23 +17,19 @@ import TauCeti.Dynamics.Flow.TangentCone
 import TauCeti.Analysis.Normed.Lp.ProdLp
 
 /-!
-# Morse–Smale perturbations arbitrarily close to a Morse function
+# Morse–Smale perturbations of a Morse function, for almost every small parameter
 
 Let `f` be a `C^r` function on a finite-dimensional real inner product space `E`, with
 `r ≥ dim E + 2`, whose gradient is globally Lipschitz, whose critical points are nondegenerate and
-finite in number, and whose sublevel sets are compact. This file proves that there is a finite
-family `h` of admissible `C^r` perturbations of `f` (`TauCeti.IsAdmissiblePerturbation`) such that,
-for parameters `s` arbitrarily close to `0`, the function `f_s = f + ∑ sᵢ hᵢ` (`TauCeti.perturb`)
-has the same critical points as `f`, all nondegenerate, and satisfies the Morse–Smale condition
-`TauCeti.IsMorseSmale` (`TauCeti.exists_isMorseSmale_perturb`). The family does not depend on how
-small the parameter is asked to be, so `f_s - f` tends to `0` with `s` in every vector space
-topology on a space of functions containing the `hᵢ`.
-
-The statement gives good parameters arbitrarily close to `0`, for one family fixed in advance, not
-that almost every small parameter is good: the step at one critical level holds for almost every
-parameter of the family of that level, for each fixed value of the parameters of the lower levels,
-and no measurability of the set of good parameters is proved that would let these statements be
-combined.
+finite in number, and whose sublevel sets are compact. This file proves that there are a finite
+family `h` of admissible `C^r` perturbations of `f` (`TauCeti.IsAdmissiblePerturbation`) and
+`ε > 0` such that, for almost every parameter `s` with `‖s‖ < ε`, the function
+`f_s = f + ∑ sᵢ hᵢ` (`TauCeti.perturb`) has the same critical points as `f`, all nondegenerate, and
+satisfies the Morse–Smale condition `TauCeti.IsMorseSmale`
+(`TauCeti.exists_ae_isMorseSmale_perturb`). In particular there are such parameters arbitrarily
+close to `0` (`TauCeti.exists_isMorseSmale_perturb`). The family does not depend on how small the
+parameter is asked to be, so `f_s - f` tends to `0` with `s` in every vector space topology on a
+space of functions containing the `hᵢ`.
 
 ## The proof
 
@@ -49,28 +45,39 @@ pseudo-gradient field. Let `v` be a critical value and `c < v` a level with no c
   transversality (`TauCeti.exists_admissible_forall_mem_range_fderiv_perturbedFlow_sup_span_eq_top`)
   gives a family `k` supported in a slab `c₁ < f < c₂`, `c₂ < c₃`, whose parameter derivative at
   time `T` spans `E` with the flow direction at every point of `C`.
-* **Lower perturbations do not matter** (`TauCeti.range_fst_fderiv_perturbedFlow_perturb_sup_span`).
-  The orbits from `C` stay above the level `c` up to the time `T`. So replacing `f` by a
-  perturbation `g` supported below `c` changes neither the time-`T` flow from `C` nor its parameter
-  derivative, and the family `k`, chosen for `f`, has the same property for `g`. This is what
-  allows one family to be fixed before the parameters are chosen.
-* **The step for almost every parameter.** The single-pair theorem, applied to `g` and `k` for each
-  pair of critical points with source of value `v`, gives transversality at the time-`T` images of
-  `C` for almost every small parameter of `k`. Every trajectory from such a source to another
-  critical point crosses the level `c₃` inside `C`, and transversality propagates along
-  trajectories, so these pairs are transverse.
+* **One parameter for all levels.** The family grows by the slab family of each level, and the
+  step at the level `v` is applied to the whole family `H` at once, so that it gives almost every
+  joint parameter: no measurability of the good parameters of one level, as functions of those of
+  the others, is needed. In the directions of `k` the parameter derivative of `H` is that of `k`
+  (`TauCeti.fst_fderiv_perturbedFlow_inr_eq`), and spanning persists for small joint parameters
+  (`TauCeti.exists_pos_forall_range_fderiv_perturbedFlow_comp_sup_span_eq_top`).
+* **A fixed target.** The stable set of a critical point `q` only stays fixed on a band around
+  `f q` that no support meets (`TauCeti.stableSet_perturb_inter_preimage_Iio_of_abs_sub_le`), so
+  the single-pair theorem
+  (`TauCeti.ae_span_tangentConeAt_unstableSet_sup_span_tangentConeAt_stableSet_perturb_eq_top`) is
+  applied at the times `T + n`, `n : ℕ`, at which the orbits reach that band. After the time `T`
+  the orbits from `C` stay below the supports of `k`, so the spanning condition is carried along
+  (`TauCeti.range_fderiv_perturbedFlow_add_comp_sup_span_eq_top`). Countably many times and
+  finitely many pairs give transversality at the time-`T` images of `C` for almost every small
+  joint parameter. Every trajectory from a source of value `v` to another critical point crosses
+  the level `c₃` inside `C`, and transversality propagates along trajectories.
 * **Sources below the slab are not affected**
   (`TauCeti.span_tangentConeAt_unstableSet_sup_span_tangentConeAt_stableSet_perturb`). A
   perturbation supported above the value of `p` changes neither the unstable set of `p` nor the
-  stable sets near it, so the pairs with lower source, already transverse, stay transverse.
+  stable sets near it, so the pairs with lower source stay transverse; for almost every joint
+  parameter its block of lower parameters is good, since the projection to that block carries
+  Haar-null sets to Haar-null sets.
 
 The induction runs upward over the critical values, adding the slab family of each to the family
-(`TauCeti.perturb_perturb_sumElim`) and choosing its parameter small.
+(`TauCeti.perturb_perturb_sumElim`) and keeping a band around every critical value free of
+supports.
 
 ## Main results
 
-* `TauCeti.exists_isMorseSmale_perturb`: for one fixed admissible family there are Morse–Smale
-  perturbations of `f` with parameters arbitrarily close to `0`.
+* `TauCeti.exists_ae_isMorseSmale_perturb`: for one fixed admissible family, almost every small
+  parameter gives a Morse–Smale perturbation of `f` with the same critical points.
+* `TauCeti.exists_isMorseSmale_perturb`: such perturbations exist with parameters arbitrarily
+  close to `0`.
 * `TauCeti.exists_slab_admissible_family`: the slab below a critical level and its family.
 
 ## References
@@ -717,20 +724,16 @@ private theorem AeBelow.step {r : ℕ∞} (hr : ((finrank ℝ E + 2 : ℕ) : ℕ
   obtain ⟨ι, _, h, hha, hhr, hh, ⟨ρ₀, hρ₀, hband₀⟩, ε₀, hε₀, hae₀⟩ := H
   have hr2 : (2 : ℕ∞) ≤ r := two_le_of_finrank_add_two_le hr
   have hfs2 : ContDiff ℝ 2 f := hfs.of_le (WithTop.coe_le_coe.2 hr2)
-  have hd : Differentiable ℝ f := hfs2.differentiable (by norm_num)
   obtain ⟨c₁, c₂, c₃, T, n, k, hka, hc1, h12, h23, h3v, -, hkr, hk, hslab⟩ :=
     exists_slab_admissible_family hr2 hfs hf hM (hcompact v) hcv hv
   have hadm : ∀ i : ι ⊕ Fin n, IsAdmissiblePerturbation f (Sum.elim h k i) := Sum.rec hha hka
   -- A band around every critical value avoided by all supports.
   set ρ := min ρ₀ (min (c₁ - c) (v - c₂))
   have hρ : 0 < ρ := lt_min hρ₀ (lt_min (by linarith) (by linarith))
-  have hband : ∀ i a, fderiv ℝ f a = 0 →
-      Disjoint (tsupport (Sum.elim h k i)) (f ⁻¹' Ioo (f a - ρ) (f a + ρ)) :=
-    disjoint_tsupport_sumElim_band hband₀ hk hv
   refine ⟨ι ⊕ Fin n, inferInstance, Sum.elim h k, hadm, Sum.rec hhr hkr, Sum.rec
     (fun i z hz ↦ (mem_Iio.1 (hh i hz)).trans (hcv.trans_le hvc'))
     (fun j z hz ↦ (mem_Ioo.1 (hk j hz)).2.trans ((h23.trans h3v).trans_le hvc')),
-    ⟨ρ, hρ, hband⟩, ?_⟩
+    ⟨ρ, hρ, disjoint_tsupport_sumElim_band hband₀ hk hv⟩, ?_⟩
   -- Small parameters keep the nondegenerate critical points.
   obtain ⟨δ₀, hδ₀, hiff₀⟩ := exists_pos_forall_isNondegenerateCriticalPoint_perturb_iff
     (hfs2.of_le one_le_two) (fun i ↦ (hha i).contDiff.of_le one_le_two)
@@ -740,7 +743,7 @@ private theorem AeBelow.step {r : ℕ∞} (hr : ((finrank ℝ E + 2 : ℕ) : ℕ
     (fun i ↦ (hadm i).hasCompactSupport) fun i ↦ (hadm i).disjoint
   -- For almost every small joint parameter, all pairs of the level `v` are transverse.
   obtain ⟨δ₁, hδ₁, hae⟩ := exists_pos_ae_forall_transverseAtLevel hr hfs hf hM hcompact hfin hha
-    hhr hka hkr hc1 h12 h23 hh hk hv hρ hband hslab
+    hhr hka hkr hc1 h12 h23 hh hk hv hρ (disjoint_tsupport_sumElim_band hband₀ hk hv) hslab
   refine ⟨min (min ε₀ δ₀) (min δ₁ δ₂), lt_min (lt_min hε₀ hδ₀) (lt_min hδ₁ hδ₂), ?_⟩
   filter_upwards [ae_fst_sumPiLpEquivProdLpPiLp (κ := Fin n) hae₀, hae] with s hs₀ hs₁ hsε K' hf'
   set e := PiLp.sumPiLpEquivProdLpPiLp (𝕜 := ℝ) 2 fun _ : ι ⊕ Fin n ↦ ℝ
@@ -749,8 +752,8 @@ private theorem AeBelow.step {r : ℕ∞} (hr : ((finrank ℝ E + 2 : ℕ) : ℕ
     rw [perturb_perturb_sumElim]
     congr 1
     exact e.symm_apply_apply s
-  obtain ⟨K₀, hg⟩ := exists_lipschitzWith_gradient_perturb hd hf (fun i ↦ (hha i).contDiff)
-    (fun i ↦ (hha i).hasCompactSupport) (e s).fst
+  obtain ⟨K₀, hg⟩ := exists_lipschitzWith_gradient_perturb (hfs2.differentiable (by norm_num)) hf
+    (fun i ↦ (hha i).contDiff) (fun i ↦ (hha i).hasCompactSupport) (e s).fst
   -- The perturbation by the concatenated family is the perturbation in two steps.
   have key : ∀ (F : E → ℝ) {K₁ : ℝ≥0} (hF : LipschitzWith K₁ (∇ F)),
       F = perturb (perturb f h (e s).fst) k (e s).snd →

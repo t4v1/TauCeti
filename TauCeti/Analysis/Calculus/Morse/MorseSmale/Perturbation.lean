@@ -72,6 +72,10 @@ for parameters in the closed unit ball.
   of the perturbed flow in a parameter direction at the parameter `0`, and
   `TauCeti.fst_fderiv_perturbedFlow_apply_eq_neg_integral_of_norm_lt` at any parameter of norm
   less than `1`, with the flow of the perturbation in place of the flow of `f`.
+  `TauCeti.fst_fderiv_perturbedFlow_add_apply`: once the orbit has left the supports of the
+  members that a direction moves, the derivative in that direction is carried along by the flow;
+  so is spanning with the flow direction
+  (`TauCeti.range_fderiv_perturbedFlow_add_comp_sup_span_eq_top`).
 * `TauCeti.mem_unstableSet_perturb_iff_of_forall_negativeGradientFlow_perturb_notMem` and
   `TauCeti.mem_stableSet_perturb_iff_of_forall_negativeGradientFlow_perturb_notMem`: membership in
   unstable (resp. stable) sets is that for `f` when the backward (resp. forward) orbit of the
@@ -90,7 +94,8 @@ for parameters in the closed unit ball.
   by a second family at the start point of that orbit, for small parameters, nor its parameter
   derivative at `0`, nor the span of that derivative with the flow direction.
 * `TauCeti.range_fst_fderiv_perturbedFlow_inr_le`: at the parameter `0`, a family whose members
-  all belong to a second family moves the perturbed flow in no more directions than the second.
+  all belong to a second family moves the perturbed flow in no more directions than the second;
+  `TauCeti.fst_fderiv_perturbedFlow_inr_eq` gives the corresponding direction of the second family.
 * `TauCeti.negativeGradientFlow_perturb_apply_eq`, `TauCeti.mem_stableSet_perturb_iff`,
   `TauCeti.mem_unstableSet_perturb_iff`: away from the supports of the family, the perturbed flow,
   and membership in stable and unstable sets, are those of `f`.
@@ -99,6 +104,10 @@ for parameters in the closed unit ball.
   unstable sets where `c ≤ f`) are those of `f`; so are their tangent cones at points where
   `f < c` (resp. `c < f`) (`TauCeti.tangentConeAt_stableSet_perturb`,
   `TauCeti.tangentConeAt_unstableSet_perturb`).
+* `TauCeti.stableSet_perturb_inter_preimage_Iio_of_abs_sub_le`,
+  `TauCeti.unstableSet_perturb_inter_preimage_Ioi_of_abs_sub_le`: for a family whose supports avoid
+  a band `a < f < b` and a perturbation within `η` of `f`, the stable set of a point of the band is
+  that of `f` where `f < b - 2 η`, and the unstable set where `a + 2 η < f`.
 * `TauCeti.mem_unstableSet_inter_stableSet_of_perturb`,
   `TauCeti.span_tangentConeAt_unstableSet_sup_span_tangentConeAt_stableSet_perturb`: for a family
   supported where `f > c₁` and a source `p` with `f p < c₁`, the connecting trajectories from `p`

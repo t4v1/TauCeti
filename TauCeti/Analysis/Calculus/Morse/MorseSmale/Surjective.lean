@@ -55,14 +55,18 @@ these sets for a generic perturbation needs.
   stable set of a nondegenerate critical point is) and the span is its tangent space, this is
   transversality of the parametrized flow to it.
 * `TauCeti.isOpen_setOf_range_fderiv_perturbedFlow_sup_span_eq_top`: for a fixed family, spanning
-  is an open condition on the time, the start point and the parameter.
+  is an open condition on the time, the start point and the parameter; so is spanning in the
+  directions of a continuous linear map into the parameter space
+  (`TauCeti.isOpen_setOf_range_fderiv_perturbedFlow_comp_sup_span_eq_top`).
 * `TauCeti.isOpen_setOf_range_fderiv_perturbedFlow_zero_sup_span_eq_top`: at the parameter `0`
   and a fixed time, spanning with the flow direction is an open condition on the start point.
 * `TauCeti.exists_admissible_forall_mem_range_fderiv_perturbedFlow_sup_span_eq_top`: one finite
   family, supported in a prescribed open set, that spans at every point of a compact set of start
   points whose orbits meet that open set.
 * `TauCeti.exists_pos_forall_range_fderiv_perturbedFlow_sup_span_eq_top`: spanning at the
-  parameter `0` on a compact set of start points persists for all small parameters.
+  parameter `0` on a compact set of start points persists for all small parameters, also in the
+  directions of a continuous linear map
+  (`TauCeti.exists_pos_forall_range_fderiv_perturbedFlow_comp_sup_span_eq_top`).
 
 ## References
 

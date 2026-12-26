@@ -69,39 +69,10 @@ variable {p q : ℕ} {k : WithTop ℕ∞} {M N : Type*}
 omit [IsManifold (𝓡∂ (p + 1)) 1 M] [IsManifold (𝓡∂ (q + 1)) 1 N] in
 include hk in
 /-- Off the corner, at a boundary point `z` of the rounded product, a vector read as `v` in the
-product atlas is outward when a function `G`, differentiable at `z` in the product atlas and with a
-local minimum at `z`, has negative derivative along `v`. -/
-private theorem isOutwardPointing_symm_of_isLocalMin {z : M × N}
-    (hz : z ∉ ((𝓡∂ (p + 1)).boundary M) ×ˢ ((𝓡∂ (q + 1)).boundary N)) {G : M × N → ℝ}
-    (hG : MDifferentiableAt ((𝓡∂ (p + 1)).prod (𝓡∂ (q + 1))) 𝓘(ℝ) G z) (hmin : IsLocalMin G z)
-    (v : TangentSpace ((𝓡∂ (p + 1)).prod (𝓡∂ (q + 1))) z)
-    (hv : mvfderiv ((𝓡∂ (p + 1)).prod (𝓡∂ (q + 1))) G z v < 0) :
-    letI := roundedChartedSpace c d
-    z ∈ (𝓡∂ (p + q + 1 + 1)).boundary (M × N) →
-    ∀ (D : TangentSpace (𝓡∂ (p + q + 1 + 1)) z ≃L[ℝ]
-        TangentSpace ((𝓡∂ (p + 1)).prod (𝓡∂ (q + 1))) z),
-      (∀ u, D u = mfderiv (𝓡∂ (p + q + 1 + 1)) ((𝓡∂ (p + 1)).prod (𝓡∂ (q + 1))) id z u) →
-      IsOutwardPointing z (D.symm v) := by
-  let _ := roundedChartedSpace c d
-  have := (isManifold_roundedChartedSpace c d).of_le hk
-  intro hzb D hD
-  have hid : MDifferentiableAt (𝓡∂ (p + q + 1 + 1)) ((𝓡∂ (p + 1)).prod (𝓡∂ (q + 1))) id z :=
-    (isLocalDiffeomorphAt_id_roundedChartedSpace c d hz).mdifferentiableAt
-      (ENat.one_le_iff_ne_zero_withTop.mp hk)
-  have hv' : mvfderiv (𝓡∂ (p + q + 1 + 1)) (G ∘ id) z (D.symm v) < 0 := by
-    rw [mvfderiv_comp_apply z hG hid, ← hD, D.apply_symm_apply]
-    exact hv
-  have hmin' : IsLocalMin (G ∘ id) z := hmin
-  exact (isOutwardPointing_iff_mvfderiv_neg_of_isLocalMin hzb hmin'
-    (fun h ↦ hv'.ne (by rw [h]; simp)) _).2 hv'
-
-omit [IsManifold (𝓡∂ (p + 1)) 1 M] [IsManifold (𝓡∂ (q + 1)) 1 N] in
-include hk in
-/-- Off the corner, at a boundary point `z` of the rounded product, a vector read as `v` in the
 product atlas is outward when a map `π` from `M × N` to a manifold `X` modelled on `H^(n+1)`,
 differentiable at `z` in the product atlas, sends `z` to the boundary of `X` and `v` to `-e₀`. -/
 private theorem isOutwardPointing_symm_of_mfderiv_eq {n : ℕ} {X : Type*} [TopologicalSpace X]
-    [ChartedSpace (EuclideanHalfSpace (n + 1)) X] [IsManifold (𝓡∂ (n + 1)) 1 X] {z : M × N}
+    [ChartedSpace (EuclideanHalfSpace (n + 1)) X] {z : M × N}
     (hz : z ∉ ((𝓡∂ (p + 1)).boundary M) ×ˢ ((𝓡∂ (q + 1)).boundary N)) {π : M × N → X}
     (hπ : MDifferentiableAt ((𝓡∂ (p + 1)).prod (𝓡∂ (q + 1))) (𝓡∂ (n + 1)) π z)
     (hx : π z ∈ (𝓡∂ (n + 1)).boundary X) (v : TangentSpace ((𝓡∂ (p + 1)).prod (𝓡∂ (q + 1))) z)
@@ -113,19 +84,24 @@ private theorem isOutwardPointing_symm_of_mfderiv_eq {n : ℕ} {X : Type*} [Topo
         TangentSpace ((𝓡∂ (p + 1)).prod (𝓡∂ (q + 1))) z),
       (∀ u, D u = mfderiv (𝓡∂ (p + q + 1 + 1)) ((𝓡∂ (p + 1)).prod (𝓡∂ (q + 1))) id z u) →
       IsOutwardPointing z (D.symm v) := by
-  -- The normal coordinate `g` of `X` at `π z` has a minimum at `π z`, and `g ∘ π` decreases
-  -- along `v` because `π` sends `v` to the inward-negative vector `-e₀`.
-  let g : X → ℝ := fun u ↦ (chartAt (EuclideanHalfSpace (n + 1)) (π z) u).val 0
-  have hg : MDifferentiableAt (𝓡∂ (n + 1)) 𝓘(ℝ) g (π z) :=
-    mdifferentiableAt_normal (IsManifold.chart_mem_maximalAtlas (π z)) (mem_chart_source _ _)
-  refine isOutwardPointing_symm_of_isLocalMin c d hk hz (hg.comp z hπ)
-    (Filter.Eventually.of_forall fun u ↦ normal_le_of_mem_boundary hx (mem_chart_source _ _) (π u))
-    v ?_
-  rw [mvfderiv_comp_apply z hg hπ, hv]
-  exact (isOutwardPointing_iff_mvfderiv_chartAt_normal_neg hx _).1
-    (isOutwardPointing_neg_single_zero hx)
+  let _ := roundedChartedSpace c d
+  have := (isManifold_roundedChartedSpace c d).of_le hk
+  intro hzb D hD
+  -- Read through the identity from the rounded atlas to the product atlas, `π` sends `D.symm v`
+  -- to the outward vector `-e₀`.
+  have hid : MDifferentiableAt (𝓡∂ (p + q + 1 + 1)) ((𝓡∂ (p + 1)).prod (𝓡∂ (q + 1))) id z :=
+    (isLocalDiffeomorphAt_id_roundedChartedSpace c d hz).mdifferentiableAt
+      (ENat.one_le_iff_ne_zero_withTop.mp hk)
+  have h : mfderiv (𝓡∂ (p + q + 1 + 1)) (𝓡∂ (n + 1)) (π ∘ id) z (D.symm v) =
+      -EuclideanSpace.single 0 1 := by
+    refine (mfderiv_comp_apply z hπ hid _).trans ?_
+    rw [← hD, D.apply_symm_apply]
+    exact hv
+  refine isOutwardPointing_of_isOutwardPointing_mfderiv hzb (hπ.comp z hid) ?_
+  rw [h]
+  exact isOutwardPointing_neg_single_zero hx
 
-omit [IsManifold (𝓡∂ (q + 1)) 1 N] in
+omit [IsManifold (𝓡∂ (p + 1)) 1 M] [IsManifold (𝓡∂ (q + 1)) 1 N] in
 include hk in
 /-- Off the corner, at a point of `∂M × N`, the vector of the rounded product read as `(-e₀, 0)` in
 the product atlas is outward. -/
@@ -141,7 +117,7 @@ private theorem isOutwardPointing_symm_inl {z : M × N}
     (mfderiv_fst_apply _ _)
     (by rw [boundary_roundedChartedSpace]; exact Or.inl ⟨hz₁, trivial⟩)
 
-omit [IsManifold (𝓡∂ (p + 1)) 1 M] in
+omit [IsManifold (𝓡∂ (p + 1)) 1 M] [IsManifold (𝓡∂ (q + 1)) 1 N] in
 include hk in
 /-- Off the corner, at a point of `M × ∂N`, the vector of the rounded product read as `(0, -e₀)` in
 the product atlas is outward. -/
@@ -292,7 +268,7 @@ private theorem exists_basis_orientation_roundedFace_iff {EA HA A EB HB B : Type
 
 /-! ### The faces are open pieces of the boundary -/
 
-omit [IsManifold (𝓡∂ (p + 1)) 1 M] in
+omit [IsManifold (𝓡∂ (p + 1)) 1 M] [IsManifold (𝓡∂ (q + 1)) 1 N] in
 include hk in
 /-- The face `∂M × N°` is a `C^k` local diffeomorphism into the boundary of the rounded product. -/
 theorem isLocalDiffeomorph_roundedBoundaryInl :
@@ -301,6 +277,7 @@ theorem isLocalDiffeomorph_roundedBoundaryInl :
     IsLocalDiffeomorph ((𝓡 p).prod (𝓡 (q + 1))) (𝓡 (p + q + 1)) k (roundedBoundaryInl c d) := by
   let _ := roundedChartedSpace c d
   have := isManifold_roundedChartedSpace c d
+  have : IsManifold (𝓡∂ (q + 1)) 1 N := .of_le hk
   rintro ⟨x, y⟩
   have hz : ((x : M), (y : N)) ∉ ((𝓡∂ (p + 1)).boundary M) ×ˢ ((𝓡∂ (q + 1)).boundary N) :=
     fun h ↦ (𝓡∂ (q + 1)).disjoint_interior_boundary.notMem_of_mem_left y.property h.2
@@ -313,7 +290,7 @@ theorem isLocalDiffeomorph_roundedBoundaryInl :
   exact isLocalDiffeomorphAt_of_mfderiv_eq (contMDiff_roundedBoundaryInl c d).contMDiffOn
     isOpen_univ (mem_univ _) (BoundarylessManifold.isInteriorPoint) hk hDj
 
-omit [IsManifold (𝓡∂ (q + 1)) 1 N] in
+omit [IsManifold (𝓡∂ (p + 1)) 1 M] [IsManifold (𝓡∂ (q + 1)) 1 N] in
 include hk in
 /-- The face `M° × ∂N` is a `C^k` local diffeomorphism into the boundary of the rounded product. -/
 theorem isLocalDiffeomorph_roundedBoundaryInr :
@@ -322,6 +299,7 @@ theorem isLocalDiffeomorph_roundedBoundaryInr :
     IsLocalDiffeomorph ((𝓡 (p + 1)).prod (𝓡 q)) (𝓡 (p + q + 1)) k (roundedBoundaryInr c d) := by
   let _ := roundedChartedSpace c d
   have := isManifold_roundedChartedSpace c d
+  have : IsManifold (𝓡∂ (p + 1)) 1 M := .of_le hk
   rintro ⟨x, y⟩
   have hz : ((x : M), (y : N)) ∉ ((𝓡∂ (p + 1)).boundary M) ×ˢ ((𝓡∂ (q + 1)).boundary N) :=
     fun h ↦ (𝓡∂ (p + 1)).disjoint_interior_boundary.notMem_of_mem_left x.property h.1
@@ -334,7 +312,7 @@ theorem isLocalDiffeomorph_roundedBoundaryInr :
   exact isLocalDiffeomorphAt_of_mfderiv_eq (contMDiff_roundedBoundaryInr c d).contMDiffOn
     isOpen_univ (mem_univ _) (BoundarylessManifold.isInteriorPoint) hk hDj
 
-omit [IsManifold (𝓡∂ (p + 1)) 1 M] in
+omit [IsManifold (𝓡∂ (p + 1)) 1 M] [IsManifold (𝓡∂ (q + 1)) 1 N] in
 include hk in
 /-- The face `∂M × N°` is an open embedding into the boundary of the rounded product. -/
 theorem isOpenEmbedding_roundedBoundaryInl :
@@ -347,7 +325,7 @@ theorem isOpenEmbedding_roundedBoundaryInl :
   simp only [coe_roundedBoundaryInl, Prod.mk.injEq] at h'
   exact Prod.ext (Subtype.ext h'.1) (Subtype.ext h'.2)
 
-omit [IsManifold (𝓡∂ (q + 1)) 1 N] in
+omit [IsManifold (𝓡∂ (p + 1)) 1 M] [IsManifold (𝓡∂ (q + 1)) 1 N] in
 include hk in
 /-- The face `M° × ∂N` is an open embedding into the boundary of the rounded product. -/
 theorem isOpenEmbedding_roundedBoundaryInr :
@@ -415,32 +393,6 @@ theorem isOrientationPreservingAt_roundedBoundaryInl
       (orientation_eq_orientationAt_reindexedProdOrientation_iff o₁ o₂ ((x : M), (y : N)) BM
         BN).symm)
 
-/-- Let `b'` and `B'` be bases with `b'` oriented for `oV` exactly when `B'` is oriented for `oW`,
-and let `B'` differ from `C` by a permutation of sign `(-1) ^ (p + 1)`. Then `b'` is oriented for
-`oV` if `p` is odd and for `-oV` if `p` is even exactly when `C` is oriented for `oW`. -/
-private theorem orientation_eq_ite_iff {V W : Type*} [AddCommGroup V] [Module ℝ V]
-    [FiniteDimensional ℝ V] [AddCommGroup W] [Module ℝ W] [FiniteDimensional ℝ W] {m n : ℕ}
-    (hV : Nat.card (Fin m) = Module.finrank ℝ V) (hW : Nat.card (Fin n) = Module.finrank ℝ W)
-    {b' : Module.Basis (Fin m) ℝ V} {oV : Orientation ℝ V (Fin m)}
-    {B' C : Module.Basis (Fin n) ℝ W} {oW : Orientation ℝ W (Fin n)} (p : ℕ)
-    (hspec : b'.orientation = oV ↔ B'.orientation = oW)
-    (hcyc : B'.orientation = (-1 : ℝˣ) ^ (p + 1) • C.orientation) :
-    b'.orientation = (if Even p then -oV else oV) ↔ C.orientation = oW := by
-  rcases Nat.even_or_odd p with hp | hp
-  · simp only [hp, ↓reduceIte]
-    have hs : B'.orientation = -C.orientation := by
-      rw [hcyc, hp.add_one.neg_one_pow]
-      exact Module.Ray.units_smul_of_neg (-1) (by simp) _
-    -- `b'` is oriented for `-oV` exactly when it is not oriented for `oV`, that is, when `B'` is
-    -- not oriented for `oW`. As `B'` is oriented for `-[C]`, this means `C` is oriented for `oW`.
-    rw [← Orientation.ne_iff_eq_neg _ _ hV, ne_eq, hspec, hs,
-      neg_eq_iff_eq_neg (G := Orientation ℝ W (Fin n)), ← Orientation.ne_iff_eq_neg _ _ hW, ne_eq,
-      not_not]
-  · simp only [Nat.not_even_iff_odd.2 hp, ↓reduceIte]
-    have hs : B'.orientation = C.orientation := by
-      rw [hcyc, (Nat.even_add_one.2 (Nat.not_even_iff_odd.2 hp)).neg_one_pow, one_smul]
-    exact hspec.trans (Eq.congr_left hs)
-
 include hk in
 /-- **The boundary orientation of the rounded product on the face `M° × ∂N`.** The inclusion of
 `M° × ∂N` into the boundary of the rounded product preserves orientations from the product of the
@@ -501,7 +453,7 @@ theorem isOrientationPreservingAt_roundedBoundaryInr_ite
   have hprod := (orientation_eq_orientationAt_reindexedProdOrientation_iff o₁ o₂
     ((x : M), (y : N)) BM BN).trans
     (iff_congr hM.symm (outwardBasis_orientation_iff o₂ y bR).symm)
-  have key := orientation_eq_ite_iff (by simp) (by simp; omega) p hspec
+  have key := Module.Basis.orientation_eq_ite_iff (by simp) (by simp; omega) p hspec
     (Module.Basis.orientation_reindex_cycleRange C i₀)
   by_cases hp : Even p <;> simp only [hp, ↓reduceIte, orientationAt_neg] at key ⊢ <;>
     exact hb.trans (hprod.symm.trans key.symm)

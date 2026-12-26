@@ -34,7 +34,9 @@ orientation by `(-1) ^ i` (`Module.Basis.orientation_reindex_cycleRange`,
 combinations of them preserves the orientation exactly when the determinant of the coefficients is
 positive (`Module.Basis.orientation_eq_iff_of_cons_cons`). A basis read in its own coordinates
 carries its orientation to that of the standard basis of the coordinate space
-(`Module.Basis.orientation_map_equivFun`).
+(`Module.Basis.orientation_map_equivFun`). An orientation test that holds for one basis transports
+to a basis whose orientation differs from it by a sign `(-1) ^ (p + 1)`
+(`Module.Basis.orientation_eq_ite_iff`).
 -/
 
 public section
@@ -130,6 +132,38 @@ theorem orientation_map_equivFun (b : Basis ι R E) :
   refine Basis.eq_of_apply_eq fun i ↦ ?_
   ext j
   simp [Pi.single_apply, eq_comm]
+
+section Field
+
+/-- **Transporting an orientation test along a sign.** Let `b'` and `B'` be bases of vector spaces
+over an ordered field, with `b'` oriented for `oV` exactly when `B'` is oriented for `oW`, and let
+the orientation of `B'` be `(-1) ^ (p + 1)` times that of `C`. Then `b'` is oriented for `oV` if
+`p` is odd, and for `-oV` if `p` is even, exactly when `C` is oriented for `oW`. -/
+theorem orientation_eq_ite_iff {K : Type*} [Field K] [LinearOrder K] [IsStrictOrderedRing K]
+    {V W : Type*} [AddCommGroup V] [Module K V] [FiniteDimensional K V] [AddCommGroup W]
+    [Module K W] [FiniteDimensional K W] {m n : ℕ}
+    (hV : Nat.card (Fin m) = Module.finrank K V) (hW : Nat.card (Fin n) = Module.finrank K W)
+    {b' : Module.Basis (Fin m) K V} {oV : Orientation K V (Fin m)}
+    {B' C : Module.Basis (Fin n) K W} {oW : Orientation K W (Fin n)} (p : ℕ)
+    (hspec : b'.orientation = oV ↔ B'.orientation = oW)
+    (hcyc : B'.orientation = (-1 : Kˣ) ^ (p + 1) • C.orientation) :
+    b'.orientation = (if Even p then -oV else oV) ↔ C.orientation = oW := by
+  rcases Nat.even_or_odd p with hp | hp
+  · simp only [hp, ↓reduceIte]
+    have hs : B'.orientation = -C.orientation := by
+      rw [hcyc, hp.add_one.neg_one_pow]
+      exact Module.Ray.units_smul_of_neg (-1) (by simp) _
+    -- `b'` is oriented for `-oV` exactly when it is not oriented for `oV`, that is, when `B'` is
+    -- not oriented for `oW`. As `B'` is oriented for `-[C]`, this means `C` is oriented for `oW`.
+    rw [← Orientation.ne_iff_eq_neg _ _ hV, ne_eq, hspec, hs,
+      neg_eq_iff_eq_neg (G := Orientation K W (Fin n)), ← Orientation.ne_iff_eq_neg _ _ hW, ne_eq,
+      not_not]
+  · simp only [Nat.not_even_iff_odd.2 hp, ↓reduceIte]
+    have hs : B'.orientation = C.orientation := by
+      rw [hcyc, (Nat.even_add_one.2 (Nat.not_even_iff_odd.2 hp)).neg_one_pow, one_smul]
+    exact hspec.trans (Eq.congr_left hs)
+
+end Field
 
 end Module.Basis
 
